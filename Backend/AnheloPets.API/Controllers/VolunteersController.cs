@@ -65,7 +65,6 @@ public class VolunteersController : ControllerBase
         if (string.IsNullOrWhiteSpace(email)) return Unauthorized();
 
         application.Email = email;
-        application.CreatedBy = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "public";
         var created = await _volunteerService.Submit(application);
         return CreatedAtAction(nameof(GetById), new { id = created.VolunteerId }, created);
     }

@@ -108,22 +108,36 @@ public class AdoptionRequestRepository
         {
             case "proceso":
                 request.ValidationStatus = "En proceso";
-                if (animal != null) animal.AnimalStatus = "En proceso";
                 break;
             case "aprobar":
                 request.ValidationStatus = "Aprobada";
                 request.ValidatedAt = DateTime.UtcNow;
-                if (animal != null) animal.AnimalStatus = "Adoptada";
                 break;
             case "rechazar":
                 request.ValidationStatus = "Rechazada";
                 request.ValidatedAt = DateTime.UtcNow;
-                if (animal != null) animal.AnimalStatus = "Disponible";
                 break;
         }
 
+        // El estado de la mascota se deriva de TODAS sus solicitudes, no solo de esta:
+        // antes, rechazar una segunda solicitud devolvía a "Disponible" una mascota que
+        // ya tenía otra solicitud aprobada.
+        if (animal != null)
+        {
+            var allStatuses = await _context.AdoptionRequests
+                .Where(r => r.AnimalId == request.AnimalId && r.AdoptionRequestId != request.AdoptionRequestId)
+                .Select(r => r.ValidationStatus)
+                .ToListAsync();
+            allStatuses.Add(request.ValidationStatus);
+
+            animal.AnimalStatus =
+                allStatuses.Contains("Aprobada") ? "Adoptada" :
+                allStatuses.Contains("En proceso") ? "En proceso" :
+                "Disponible";
+        }
+
         if (dto.ValidationNotes != null) request.ValidationNotes = dto.ValidationNotes;
-        request.ValidatedByUserId = actor;
+        request.ValidatedByUserId = dto.ValidatedByUserId;
         request.ModifiedAt = DateTime.UtcNow;
         request.ModifiedBy = actor;
 

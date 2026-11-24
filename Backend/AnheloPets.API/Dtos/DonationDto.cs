@@ -32,6 +32,10 @@ public class SubmitDonationDto
 
 public class UpdateDonationStatusDto
 {
+    /// <summary>Lo llena AuditActorFilter con el usuario del token; no se acepta del cliente.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string? ValidatedByUserId { get; set; }
+
     // action: 'Aprobar' | 'Rechazar'
     public string Action { get; set; } = string.Empty;
     public string? ValidationNotes { get; set; }

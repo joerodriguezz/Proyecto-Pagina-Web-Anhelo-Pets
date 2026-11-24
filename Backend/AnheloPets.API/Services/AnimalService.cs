@@ -25,7 +25,7 @@ public class AnimalService : IAnimalService
         if (!string.IsNullOrWhiteSpace(column) && !string.IsNullOrWhiteSpace(value))
         {
             if (!AllowedFilterColumns.Contains(column))
-                throw new ArgumentException($"Column '{column}' is not allowed for filtering");
+                throw new AnheloPets.API.Exceptions.BadRequestException($"No se permite filtrar por la columna '{column}'.");
 
             using var dbCommand = CreateCommand(
                 $"SELECT * FROM anhelopets.fn_get_pet_catalog(NULL, 'Todos', NULL) WHERE {column} = @filterValue");

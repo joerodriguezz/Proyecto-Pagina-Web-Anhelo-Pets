@@ -130,6 +130,7 @@ public class DonationRepository
             : "Rechazada";
         donation.ValidationNotes = dto.ValidationNotes;
         donation.ValidatedAt = DateTime.UtcNow;
+        donation.ValidatedByUserId = dto.ValidatedByUserId;
         donation.ModifiedAt = DateTime.UtcNow;
         donation.ModifiedBy = string.IsNullOrWhiteSpace(dto.ModifiedBy) ? "admin" : dto.ModifiedBy;
 

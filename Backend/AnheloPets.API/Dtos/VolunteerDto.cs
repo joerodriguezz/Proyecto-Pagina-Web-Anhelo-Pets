@@ -121,6 +121,10 @@ public class CreateApprovedVolunteerDto
 /// <summary>Acción administrativa sobre el estado de una solicitud.</summary>
 public class UpdateVolunteerStatusDto
 {
+    /// <summary>Lo llena AuditActorFilter con el usuario del token; no se acepta del cliente.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string? ValidatedByUserId { get; set; }
+
     /// <summary>Aprobar | Rechazar | Inactivar | Reactivar.</summary>
     [Required(ErrorMessage = "La acción es obligatoria.")]
     public string Action { get; set; } = string.Empty;

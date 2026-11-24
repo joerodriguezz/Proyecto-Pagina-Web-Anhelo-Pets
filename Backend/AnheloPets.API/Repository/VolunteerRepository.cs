@@ -234,11 +234,13 @@ public class VolunteerRepository
                 volunteer.ValidationStatus = "Aprobado";
                 volunteer.Active = true;
                 volunteer.ValidatedAt = DateTime.UtcNow;
+                volunteer.ValidatedByUserId = dto.ValidatedByUserId;
                 break;
             case "rechazar":
                 volunteer.ValidationStatus = "Rechazado";
                 volunteer.Active = false;
                 volunteer.ValidatedAt = DateTime.UtcNow;
+                volunteer.ValidatedByUserId = dto.ValidatedByUserId;
                 break;
             case "inactivar":
                 volunteer.Active = false;

@@ -17,7 +17,7 @@ if (!string.IsNullOrWhiteSpace(port))
 }
 
 // Controllers
-builder.Services.AddControllers();
+builder.Services.AddControllers(options => options.Filters.Add<AnheloPets.API.Filters.AuditActorFilter>());
 builder.Services.AddScoped<AuthRepository>();
 builder.Services.AddScoped<AnimalRepository>();
 builder.Services.AddScoped<RescueRepository>();
@@ -74,6 +74,20 @@ builder.Services
             IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSigningKey)),
             ValidateLifetime = true,
             ClockSkew = TimeSpan.FromMinutes(1)
+        };
+
+        // Un token emitido antes de desactivar la cuenta deja de servir de inmediato,
+        // no hasta que expire (Jwt:ExpiryMinutes).
+        options.Events = new JwtBearerEvents
+        {
+            OnTokenValidated = async context =>
+            {
+                var userId = context.Principal?.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+                var db = context.HttpContext.RequestServices.GetRequiredService<AnheloPetsDbContext>();
+                var active = !string.IsNullOrWhiteSpace(userId)
+                    && await db.Users.AnyAsync(u => u.UserId == userId && u.Active);
+                if (!active) context.Fail("Cuenta desactivada o inexistente.");
+            }
         };
     });
 

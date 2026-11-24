@@ -54,6 +54,10 @@ public class SubmitAdoptionRequestDto
 /// <summary>Acción administrativa: Proceso | Aprobar | Rechazar.</summary>
 public class UpdateAdoptionRequestStatusDto
 {
+    /// <summary>Lo llena AuditActorFilter con el usuario del token; no se acepta del cliente.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string? ValidatedByUserId { get; set; }
+
     public string Action { get; set; } = string.Empty;
     public string? ValidationNotes { get; set; }
     public string ModifiedBy { get; set; } = "admin";
