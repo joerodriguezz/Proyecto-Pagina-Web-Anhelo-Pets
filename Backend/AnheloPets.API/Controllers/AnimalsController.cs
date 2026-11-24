@@ -41,6 +41,7 @@ public class AnimalsController : ControllerBase
         return Ok(animal);
     }
 
+    [Authorize(Roles = "Admin")]
     [HttpPost]
     public async Task<IActionResult> Create([FromBody] AnimalDto animal)
     {
@@ -50,6 +51,7 @@ public class AnimalsController : ControllerBase
         return Ok(created);
     }
 
+    [Authorize(Roles = "Admin")]
     [HttpPut("{id}")]
     public async Task<IActionResult> Update(string id, [FromBody] AnimalDto animal)
     {
@@ -61,6 +63,7 @@ public class AnimalsController : ControllerBase
         return Ok(updated);
     }
 
+    [Authorize(Roles = "Admin")]
     [HttpPatch("{id}/status")]
     public async Task<IActionResult> ChangeStatus(string id, [FromBody] string status)
     {

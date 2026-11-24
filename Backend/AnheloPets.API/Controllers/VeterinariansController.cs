@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using AnheloPets.API.DTOs;
 using AnheloPets.API.Exceptions;
 using AnheloPets.API.Services;
@@ -7,6 +8,7 @@ namespace AnheloPets.API.Controllers;
 
 [ApiController]
 [Route("api/veterinarians")]
+[Authorize(Roles = "Admin")]
 public class VeterinariansController : ControllerBase
 {
     private readonly IVeterinarianService _veterinarianService;

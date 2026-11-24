@@ -1,4 +1,5 @@
 <script setup>
+import { escapeHtml } from '../../utils/escapeHtml'
 import { ref, computed, watch, onMounted } from 'vue'
 import { ubicacionesCR } from '../../data/ubicaciones'
 import { registrarAuditoria } from '../../composables/useAuditLog'
@@ -244,10 +245,10 @@ function mostrarToast(texto, tipo = 'exito') {
 
 // ── Confirmación ──────────────────────────────────────────────
 const mensajesPorAccion = {
-  aprobar:   v => `¿Aprobar la solicitud de <strong>${v.solicitudVoluntario?.nombre || v.nombre}</strong>?`,
-  rechazar:  v => `¿Rechazar la solicitud de <strong>${v.solicitudVoluntario?.nombre || v.nombre}</strong>?`,
-  inactivar: v => `¿Inactivar al voluntario <strong>${v.solicitudVoluntario?.nombre || v.nombre}</strong>?`,
-  reactivar: v => `¿Reactivar al voluntario <strong>${v.solicitudVoluntario?.nombre || v.nombre}</strong>?`,
+  aprobar:   v => `¿Aprobar la solicitud de <strong>${escapeHtml(v.solicitudVoluntario?.nombre || v.nombre)}</strong>?`,
+  rechazar:  v => `¿Rechazar la solicitud de <strong>${escapeHtml(v.solicitudVoluntario?.nombre || v.nombre)}</strong>?`,
+  inactivar: v => `¿Inactivar al voluntario <strong>${escapeHtml(v.solicitudVoluntario?.nombre || v.nombre)}</strong>?`,
+  reactivar: v => `¿Reactivar al voluntario <strong>${escapeHtml(v.solicitudVoluntario?.nombre || v.nombre)}</strong>?`,
 }
 
 function pedirConfirmacion(tipo, voluntario) {

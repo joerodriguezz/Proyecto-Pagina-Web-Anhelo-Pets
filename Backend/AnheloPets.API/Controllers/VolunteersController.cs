@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using AnheloPets.API.DTOs;
 using AnheloPets.API.Exceptions;
 using AnheloPets.API.Services;
@@ -21,6 +22,7 @@ public class VolunteersController : ControllerBase
     [HttpGet]
     public async Task<IActionResult> GetAll() => Ok(await _volunteerService.GetAll());
 
+    [Authorize(Roles = "Admin")]
     [HttpGet("{id}")]
     public async Task<IActionResult> GetById(string id)
     {
@@ -34,17 +36,36 @@ public class VolunteersController : ControllerBase
         }
     }
 
-    /// <summary>Consulta pública: ¿este correo ya tiene una solicitud? Null si no.</summary>
+    /// <summary>La solicitud del usuario autenticado. Null si todavía no envió una.</summary>
+    [Authorize]
+    [HttpGet("me")]
+    public async Task<IActionResult> GetMine()
+    {
+        var email = User.FindFirstValue(ClaimTypes.Email);
+        if (string.IsNullOrWhiteSpace(email)) return Unauthorized();
+        return Ok(await _volunteerService.GetByEmail(email));
+    }
+
+    [Authorize(Roles = "Admin")]
     [HttpGet("by-email/{email}")]
     public async Task<IActionResult> GetByEmail(string email)
     {
         return Ok(await _volunteerService.GetByEmail(email));
     }
 
-    /// <summary>Envío público del formulario. El usuario debe existir (registrado previamente).</summary>
+    /// <summary>
+    /// Envío del formulario por el usuario autenticado. El correo sale del token, no del
+    /// cuerpo: así nadie puede crear o reescribir la solicitud (cédula, teléfono) de otra persona.
+    /// </summary>
+    [Authorize]
     [HttpPost]
     public async Task<IActionResult> Submit([FromBody] SubmitVolunteerApplicationDto application)
     {
+        var email = User.FindFirstValue(ClaimTypes.Email);
+        if (string.IsNullOrWhiteSpace(email)) return Unauthorized();
+
+        application.Email = email;
+        application.CreatedBy = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "public";
         var created = await _volunteerService.Submit(application);
         return CreatedAtAction(nameof(GetById), new { id = created.VolunteerId }, created);
     }
@@ -58,6 +79,7 @@ public class VolunteersController : ControllerBase
         return CreatedAtAction(nameof(GetById), new { id = created.VolunteerId }, created);
     }
 
+    [Authorize(Roles = "Admin")]
     [HttpPut("{id}")]
     public async Task<IActionResult> Update(string id, [FromBody] UpdateVolunteerDto volunteer)
     {

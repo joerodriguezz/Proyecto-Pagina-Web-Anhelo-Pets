@@ -455,7 +455,7 @@ async function cargarSolicitudActual() {
 
   cargandoSolicitud.value = true
   try {
-    const { data } = await getMyVolunteerApplication(usuarioActivo.value.correo)
+    const { data } = await getMyVolunteerApplication()
     solicitudActual.value = data
       ? {
           tipo: data.volunteerType,

@@ -19,15 +19,17 @@ public class UserService : IUserService
     private readonly AuthRepository _authRepository;
     private readonly IJwtService _jwtService;
     private readonly ISupabaseStorageService _storageService;
+    private readonly IPasswordResetService _passwordResetService;
 
     private readonly AnheloPetsDbContext _dbContext;
 
-    public UserService(AnheloPetsDbContext dbContext, AuthRepository authRepository, IJwtService jwtService, ISupabaseStorageService storageService)
+    public UserService(AnheloPetsDbContext dbContext, AuthRepository authRepository, IJwtService jwtService, ISupabaseStorageService storageService, IPasswordResetService passwordResetService)
     {
         _dbContext = dbContext;
         _authRepository = authRepository;
         _jwtService = jwtService;
         _storageService = storageService;
+        _passwordResetService = passwordResetService;
     }
 
     public async Task<AuthResponseDto> Register(RegisterUserDto request)
@@ -62,6 +64,16 @@ public class UserService : IUserService
             throw new UnauthorizedException("Correo o contraseña incorrectos");
         }
 
+        // Solo después de validar la contraseña, para no revelar el estado de cuentas ajenas.
+        var isActive = await _dbContext.Users
+            .Where(u => u.UserId == authUser.UserId)
+            .Select(u => u.Active)
+            .FirstOrDefaultAsync();
+        if (!isActive)
+        {
+            throw new UnauthorizedException("Tu cuenta está desactivada. Contacta a la fundación.", "ACCOUNT_DISABLED");
+        }
+
         var enriched = await GetAuthUser(authUser.Email) ?? authUser;
 
         return BuildAuthResponse(enriched);
@@ -70,19 +82,29 @@ public class UserService : IUserService
     public async Task<AuthResponseDto?> GetCurrentUser(string username)
     {
         var enriched = await GetAuthUser(username);
+        if (enriched != null)
+        {
+            // Un token emitido antes de desactivar la cuenta deja de servir en /me.
+            var isActive = await _dbContext.Users
+                .Where(u => u.UserId == enriched.UserId)
+                .Select(u => u.Active)
+                .FirstOrDefaultAsync();
+            if (!isActive) return null;
+        }
+
         return enriched == null ? null : BuildAuthResponse(enriched);
     }
 
     public async Task ResetPasswordByEmail(ResetPasswordDto request)
     {
-        // fn_update_password_hash espera user_id como bigint, pero user_id es
-        // text ("USR-001") desde generate_user_id() — la función SQL quedó
-        // escrita para un esquema de IDs viejo. Se actualiza vía EF Core
-        // directamente en vez de propagar ese mismatch a código nuevo.
-        var contact = await _dbContext.UserContacts.FirstOrDefaultAsync(c => c.Email == request.Email)
-            ?? throw new NotFoundException("No existe una cuenta con este correo.");
+        if (string.IsNullOrWhiteSpace(request.NewPassword) || request.NewPassword.Length < 8)
+            throw new BadRequestException("La contraseña debe tener al menos 8 caracteres.");
 
-        var user = await _dbContext.Users.FindAsync(contact.UserId)
+        // El código lo emitió el servidor (PasswordResetService) y se consume aquí:
+        // sin un código válido no se puede cambiar la contraseña de nadie.
+        var userId = _passwordResetService.ConsumeCode(request.Email, request.Code);
+
+        var user = await _dbContext.Users.FindAsync(userId)
             ?? throw new NotFoundException("No existe una cuenta con este correo.");
 
         user.PasswordHash = HashPassword(request.NewPassword);

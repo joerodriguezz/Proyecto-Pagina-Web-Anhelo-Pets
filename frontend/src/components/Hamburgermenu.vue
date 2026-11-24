@@ -2,7 +2,7 @@
 import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/useAuthStore'
-import { resetPasswordByEmail } from '../services/authServices'
+import { requestPasswordResetCode, verifyPasswordResetCode, resetPasswordByEmail } from '../services/authServices'
 
 const router = useRouter()
 const authStore = useAuthStore()
@@ -185,61 +185,21 @@ function guardarPerfil() {
 const pwStep                 = ref(0)
 const pwCorreo               = ref('')
 const pwCodigo               = ref('')
-const pwCodigoGen            = ref('')
 const pwNueva                = ref('')
 const pwConfirm              = ref('')
 const pwMsg                  = ref('')
 const pwLoading              = ref(false)
 const pwReenvioDeshabilitado = ref(false)
 
-const EMAILJS_SERVICE_ID  = 'service_okmmsx7'
-const EMAILJS_TEMPLATE_ID = 'template_ynpp8ld'
-const EMAILJS_PUBLIC_KEY  = 'fwH1f3N8oVs98GPAx'
-
-/* Idéntico al LoginView */
-async function cargarEmailJS() {
-  if (window.emailjs) return
-  await new Promise((resolve, reject) => {
-    const script   = document.createElement('script')
-    script.src     = 'https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js'
-    script.onload  = resolve
-    script.onerror = reject
-    document.head.appendChild(script)
-  })
-  window.emailjs.init(EMAILJS_PUBLIC_KEY)
-}
-
-function generarCodigo() {
-  return String(Math.floor(100000 + Math.random() * 900000))
-}
-
-/* Idéntico al LoginView */
-async function enviarCorreoRecuperacion(codigo) {
-  await cargarEmailJS()
-
-  const templateParams = {
-    user_name:  usuario.value?.nombre || pwCorreo.value,
-    reset_code: codigo,
-    to_email:   pwCorreo.value.trim()
-  }
-
-  console.log('[HamburgerMenu] Enviando código:', codigo, 'a:', pwCorreo.value)
-
-  const response = await window.emailjs.send(
-    EMAILJS_SERVICE_ID,
-    EMAILJS_TEMPLATE_ID,
-    templateParams
-  )
-
-  console.log('[HamburgerMenu] Respuesta EmailJS:', response)
-  return response
+/* El backend genera, envía por correo y valida el código (igual que LoginView). */
+function mensajeError(err, porDefecto) {
+  return err?.response?.data?.message || porDefecto
 }
 
 function iniciarCambioPassword() {
   pwStep.value   = 1
   pwCorreo.value = usuario.value?.correo || ''
   pwMsg.value    = ''
-  console.log('[HamburgerMenu] Iniciando cambio. Correo:', pwCorreo.value)
 }
 
 async function enviarCodigo() {
@@ -250,17 +210,15 @@ async function enviarCodigo() {
     return
   }
 
-  pwLoading.value   = true
-  pwCodigoGen.value = generarCodigo()
+  pwLoading.value = true
 
   try {
-    await enviarCorreoRecuperacion(pwCodigoGen.value)
+    await requestPasswordResetCode(pwCorreo.value.trim())
     pwStep.value = 2
     pwMsg.value  = 'Código enviado. Revisa tu correo (también spam).'
   } catch (err) {
-    console.error('[HamburgerMenu] Error EmailJS completo:', err)
-    pwCodigoGen.value = ''
-    pwMsg.value = err?.text || err?.message || 'Error al enviar el correo.'
+    console.error('[HamburgerMenu] Error solicitando código:', err)
+    pwMsg.value = mensajeError(err, 'Error al enviar el correo.')
   }
 
   pwLoading.value = false
@@ -271,41 +229,34 @@ async function reenviarCodigo() {
   pwMsg.value = ''
 
   try {
-    const nuevoCodigo = generarCodigo()
-    pwCodigoGen.value = nuevoCodigo
-    pwCodigo.value    = ''
-    await enviarCorreoRecuperacion(nuevoCodigo)
+    pwCodigo.value = ''
+    await requestPasswordResetCode(pwCorreo.value.trim())
     pwMsg.value = 'Código reenviado correctamente.'
   } catch (err) {
     console.error('[HamburgerMenu] Error reenvío:', err)
-    pwMsg.value = 'No se pudo reenviar el correo.'
+    pwMsg.value = mensajeError(err, 'No se pudo reenviar el correo.')
   } finally {
     setTimeout(() => { pwReenvioDeshabilitado.value = false }, 30000)
   }
 }
 
-function verificarCodigo() {
+async function verificarCodigo() {
   pwMsg.value = ''
-
-  console.log('[HamburgerMenu] Verificando. Ingresado:', pwCodigo.value.trim(), '| Generado:', pwCodigoGen.value)
 
   if (!pwCodigo.value.trim()) {
     pwMsg.value = 'Ingresa el código de verificación.'
     return
   }
 
-  if (!pwCodigoGen.value) {
-    pwMsg.value = 'El código expiró. Vuelve a solicitar uno.'
-    return
+  pwLoading.value = true
+  try {
+    await verifyPasswordResetCode(pwCorreo.value.trim(), pwCodigo.value.trim())
+    pwStep.value = 3
+  } catch (err) {
+    pwMsg.value = mensajeError(err, 'Código incorrecto. Intenta nuevamente.')
+  } finally {
+    pwLoading.value = false
   }
-
-  if (pwCodigo.value.trim() !== pwCodigoGen.value) {
-    pwMsg.value = 'Código incorrecto. Intenta nuevamente.'
-    return
-  }
-
-  pwStep.value = 3
-  pwMsg.value  = ''
 }
 
 const guardandoPass = ref(false)
@@ -322,17 +273,17 @@ async function guardarNuevaPass() {
     return
   }
 
-  if (pwNueva.value.length < 6) {
-    pwMsg.value = 'La contraseña debe tener al menos 6 caracteres.'
+  if (pwNueva.value.length < 8) {
+    pwMsg.value = 'La contraseña debe tener al menos 8 caracteres.'
     return
   }
 
   guardandoPass.value = true
   try {
-    await resetPasswordByEmail(pwCorreo.value.trim(), pwNueva.value)
+    await resetPasswordByEmail(pwCorreo.value.trim(), pwCodigo.value.trim(), pwNueva.value)
   } catch (err) {
     console.error('[HamburgerMenu] Error actualizando password:', err)
-    pwMsg.value = 'No se pudo actualizar la contraseña. Intenta de nuevo.'
+    pwMsg.value = mensajeError(err, 'No se pudo actualizar la contraseña. Intenta de nuevo.')
     guardandoPass.value = false
     return
   }
@@ -345,7 +296,6 @@ function resetPw() {
   pwStep.value                 = 0
   pwCorreo.value               = ''
   pwCodigo.value               = ''
-  pwCodigoGen.value            = ''
   pwNueva.value                = ''
   pwConfirm.value              = ''
   pwMsg.value                  = ''

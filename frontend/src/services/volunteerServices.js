@@ -19,8 +19,9 @@ export const submitVolunteerApplication = (application) => {
 }
 
 // Consulta pública: ¿este correo ya tiene una solicitud? Responde null si no.
-export const getMyVolunteerApplication = (email) => {
-    return get(`/api/volunteers/by-email/${encodeURIComponent(email)}`)
+// El backend resuelve la solicitud a partir del token del usuario autenticado.
+export const getMyVolunteerApplication = () => {
+    return get('/api/volunteers/me')
 }
 
 // Alta rápida desde el panel: crea la cuenta y el voluntariado ya aprobados

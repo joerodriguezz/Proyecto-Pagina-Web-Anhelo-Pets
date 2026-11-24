@@ -11,10 +11,12 @@ namespace AnheloPets.API.Controllers;
 public class AuthController : ControllerBase
 {
     private readonly IUserService _userService;
+    private readonly IPasswordResetService _passwordResetService;
 
-    public AuthController(IUserService userService)
+    public AuthController(IUserService userService, IPasswordResetService passwordResetService)
     {
         _userService = userService;
+        _passwordResetService = passwordResetService;
     }
 
     [HttpPost("register")]
@@ -44,6 +46,22 @@ public class AuthController : ControllerBase
         if (result == null) return NotFound();
 
         return Ok(result);
+    }
+
+    [HttpPost("password-reset/request")]
+    public async Task<IActionResult> RequestPasswordReset([FromBody] PasswordResetRequestDto request)
+    {
+        if (request == null) return BadRequest();
+        await _passwordResetService.RequestCode(request.Email);
+        return NoContent();
+    }
+
+    [HttpPost("password-reset/verify")]
+    public IActionResult VerifyPasswordResetCode([FromBody] PasswordResetVerifyDto request)
+    {
+        if (request == null) return BadRequest();
+        _passwordResetService.VerifyCode(request.Email, request.Code);
+        return NoContent();
     }
 
     [HttpPost("password-reset")]

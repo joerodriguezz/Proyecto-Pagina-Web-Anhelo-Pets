@@ -6,7 +6,7 @@ import {
   useRouter
 } from 'vue-router'
 
-import { resetPasswordByEmail } from '../services/authServices'
+import { requestPasswordResetCode, verifyPasswordResetCode, resetPasswordByEmail } from '../services/authServices'
 import { useAuthStore } from '../stores/useAuthStore'
 const router = useRouter()
 const authStore = useAuthStore()
@@ -42,7 +42,6 @@ const recoverEmail        = ref('')
 const recoverError        = ref('')
 const recoverSuccess      = ref(false)
 
-const codigoRecuperacion  = ref('')
 const codigoIngresado     = ref('')
 
 const enviandoCorreo      = ref(false)
@@ -54,69 +53,15 @@ const nuevaPassword        = ref('')
 const confirmarNuevaPassword = ref('')
 
 /* ─────────────────────────────
-   EMAILJS CONFIG
+   RECUPERACIÓN — el backend genera, envía y valida el código
 ───────────────────────────── */
 
-const EMAILJS_SERVICE_ID = 'service_okmmsx7'
-
-const EMAILJS_REGISTER_TEMPLATE_ID =
-  'template_aztswto'
-
-const EMAILJS_RESET_TEMPLATE_ID =
-  'template_ynpp8ld'
-
-const EMAILJS_PUBLIC_KEY =
-  'fwH1f3N8oVs98GPAx'
-
-/* ─────────────────────────────
-   EMAILJS — CARGA DINÁMICA
-───────────────────────────── */
-
-async function cargarEmailJS() {
-  if (window.emailjs) return
-  await new Promise((resolve, reject) => {
-    const script    = document.createElement('script')
-    script.src      = 'https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js'
-    script.onload   = resolve
-    script.onerror  = reject
-    document.head.appendChild(script)
-  })
-  window.emailjs.init(EMAILJS_PUBLIC_KEY)
+function mensajeError(err, porDefecto) {
+  return err?.response?.data?.message || porDefecto
 }
 
 /* ─────────────────────────────
-   GENERAR CÓDIGO
-───────────────────────────── */
-
-function generarCodigoRecuperacion() {
-  return String(Math.floor(100000 + Math.random() * 900000))
-}
-
-/* ─────────────────────────────
-   ENVIAR CORREO
-───────────────────────────── */
-
-async function enviarCorreoRecuperacion(codigo) {
-  await cargarEmailJS()
-
-const templateParams = {
-  user_name: recoverEmail.value,
-  reset_code: codigo,
-  to_email: recoverEmail.value
-}
-
-const response = await window.emailjs.send(
-  EMAILJS_SERVICE_ID,
-  EMAILJS_RESET_TEMPLATE_ID,
-  templateParams
-)
-
-  console.log('Correo de recuperación enviado correctamente:', response)
-  return response
-}
-
-/* ─────────────────────────────
-   ETAPA 1 — BUSCAR CUENTA
+   ETAPA 1 — SOLICITAR CÓDIGO
 ───────────────────────────── */
 
 async function recuperarPassword() {
@@ -131,16 +76,12 @@ async function recuperarPassword() {
   enviandoCorreo.value = true
 
   try {
-    const codigo             = generarCodigoRecuperacion()
-    codigoRecuperacion.value = codigo
-    codigoIngresado.value    = ''
-
-    await enviarCorreoRecuperacion(codigo)
-
+    await requestPasswordResetCode(recoverEmail.value.trim())
+    codigoIngresado.value   = ''
     etapaRecuperacion.value = 'verificar'
   } catch (err) {
-    console.error('Error al enviar el correo de recuperación:', err)
-    recoverError.value = 'No se pudo enviar el correo. Intenta de nuevo.'
+    console.error('Error al solicitar el código de recuperación:', err)
+    recoverError.value = mensajeError(err, 'No se pudo enviar el correo. Intenta de nuevo.')
   } finally {
     enviandoCorreo.value = false
   }
@@ -150,7 +91,7 @@ async function recuperarPassword() {
    ETAPA 2 — VERIFICAR CÓDIGO
 ───────────────────────────── */
 
-function verificarCodigoRecuperacion() {
+async function verificarCodigoRecuperacion() {
   recoverError.value = ''
 
   if (!codigoIngresado.value.trim()) {
@@ -158,13 +99,15 @@ function verificarCodigoRecuperacion() {
     return
   }
 
-  if (codigoIngresado.value.trim() !== codigoRecuperacion.value) {
-    recoverError.value = 'El código es incorrecto. Intenta nuevamente'
-    return
+  verificandoCodigo.value = true
+  try {
+    await verifyPasswordResetCode(recoverEmail.value.trim(), codigoIngresado.value.trim())
+    etapaRecuperacion.value = 'nuevaPassword'
+  } catch (err) {
+    recoverError.value = mensajeError(err, 'El código es incorrecto. Intenta nuevamente')
+  } finally {
+    verificandoCodigo.value = false
   }
-
-  etapaRecuperacion.value = 'nuevaPassword'
-  recoverError.value      = ''
 }
 
 /* ─────────────────────────────
@@ -176,15 +119,11 @@ async function reenviarCodigo() {
   recoverError.value         = ''
 
   try {
-    const nuevoCodigo        = generarCodigoRecuperacion()
-    codigoRecuperacion.value = nuevoCodigo
-    codigoIngresado.value    = ''
-
-    await enviarCorreoRecuperacion(nuevoCodigo)
-    console.log('Código de recuperación reenviado correctamente')
+    codigoIngresado.value = ''
+    await requestPasswordResetCode(recoverEmail.value.trim())
   } catch (err) {
     console.error('Error al reenviar el código:', err)
-    recoverError.value = 'No se pudo reenviar el correo. Intenta de nuevo.'
+    recoverError.value = mensajeError(err, 'No se pudo reenviar el correo. Intenta de nuevo.')
   } finally {
     setTimeout(() => {
       reenvioDeshabilitado.value = false
@@ -216,12 +155,10 @@ async function actualizarPassword() {
 
   actualizandoPassword.value = true
   try {
-    await resetPasswordByEmail(recoverEmail.value, nuevaPassword.value)
+    await resetPasswordByEmail(recoverEmail.value.trim(), codigoIngresado.value.trim(), nuevaPassword.value)
   } catch (err) {
     console.error(err)
-    recoverError.value = err.response?.status === 404
-      ? 'No se encontró la cuenta. Intenta de nuevo.'
-      : 'No se pudo actualizar la contraseña. Intenta de nuevo.'
+    recoverError.value = mensajeError(err, 'No se pudo actualizar la contraseña. Intenta de nuevo.')
     actualizandoPassword.value = false
     return
   }
@@ -245,7 +182,6 @@ function cerrarModal() {
   recoverEmail.value           = ''
   recoverError.value           = ''
   recoverSuccess.value         = false
-  codigoRecuperacion.value     = ''
   codigoIngresado.value        = ''
   enviandoCorreo.value         = false
   verificandoCodigo.value      = false

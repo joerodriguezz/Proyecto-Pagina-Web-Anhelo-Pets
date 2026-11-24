@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using AnheloPets.API.DTOs;
 using AnheloPets.API.Services;
 using Microsoft.AspNetCore.Mvc;
@@ -6,6 +7,7 @@ namespace AnheloPets.API.Controllers;
 
 [ApiController]
 [Route("api/foster-placements")]
+[Authorize(Roles = "Admin")]
 public class FosterPlacementsController : ControllerBase
 {
     private readonly IFosterPlacementService _fosterPlacementService;

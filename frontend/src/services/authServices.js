@@ -23,8 +23,17 @@ export const getCurrentUser = async () => {
     return data
 }
 
-export const resetPasswordByEmail = (email, newPassword) => {
-    return post('/api/auth/password-reset', { email, newPassword })
+// El código lo genera, envía por correo y valida el backend.
+export const requestPasswordResetCode = (email) => {
+    return post('/api/auth/password-reset/request', { email })
+}
+
+export const verifyPasswordResetCode = (email, code) => {
+    return post('/api/auth/password-reset/verify', { email, code })
+}
+
+export const resetPasswordByEmail = (email, code, newPassword) => {
+    return post('/api/auth/password-reset', { email, code, newPassword })
 }
 
 export const uploadProfilePhoto = async (file) => {

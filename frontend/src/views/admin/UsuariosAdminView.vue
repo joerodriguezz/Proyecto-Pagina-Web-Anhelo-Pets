@@ -1,4 +1,5 @@
 <script setup>
+import { escapeHtml } from '../../utils/escapeHtml'
 import { ref, computed, onMounted } from 'vue'
 import { getUsers, updateUserStatus } from '../../services/usersAdminServices'
 
@@ -77,12 +78,12 @@ function pedirConfirmacionEstado(user) {
   mensajeConfirm.value = user.activo
   ? `
     Estás a punto de desactivar la cuenta de
-    <strong>${user.nombre}</strong>.<br><br>
+    <strong>${escapeHtml(user.nombre)}</strong>.<br><br>
     El usuario perderá acceso al sistema hasta que sea activado nuevamente.
   `
   : `
     Estás a punto de activar la cuenta de
-    <strong>${user.nombre}</strong>.<br><br>
+    <strong>${escapeHtml(user.nombre)}</strong>.<br><br>
     El usuario recuperará el acceso al sistema inmediatamente.
   `
 

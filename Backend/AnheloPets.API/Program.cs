@@ -44,6 +44,9 @@ builder.Services.AddScoped<IDonationService, DonationService>();
 builder.Services.AddScoped<IAdoptionRequestService, AdoptionRequestService>();
 builder.Services.AddScoped<IJwtService, JwtService>();
 builder.Services.AddScoped<IAnimalPhotoService, AnimalPhotoService>();
+builder.Services.AddScoped<IPasswordResetService, PasswordResetService>();
+builder.Services.AddMemoryCache();
+builder.Services.AddHttpClient("EmailJs", client => client.Timeout = TimeSpan.FromSeconds(15));
 
 // Swagger
 builder.Services.AddEndpointsApiExplorer();
