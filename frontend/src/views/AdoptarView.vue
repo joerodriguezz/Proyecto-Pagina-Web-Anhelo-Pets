@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted, computed, onBeforeUnmount, watch } from 'vue'
+import { ref, onMounted, computed, onBeforeUnmount, watch, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import NavBar from '../components/NavBar.vue'
 import FooterBar from '../components/FooterBar.vue'
@@ -250,10 +250,53 @@ onBeforeUnmount(() => {
 
 const enviandoSolicitud = ref(false)
 const errorEnvio = ref('')
+const errorEnvioRef = ref(null)
+
+// Los atributos `required` del HTML no cubren todo (las tarjetas Sí/No no son
+// inputs y el país aparece de forma condicional), así que se valida aquí también.
+function camposFaltantes() {
+  const vacio = v => !String(v ?? '').trim()
+  const faltan = []
+  if (vacio(fullName.value))          faltan.push('Nombre completo')
+  if (vacio(idCard.value))            faltan.push('Cédula')
+  if (vacio(email.value))             faltan.push('Correo')
+  if (vacio(phone.value))             faltan.push('Teléfono')
+  if (vacio(age.value))               faltan.push('Edad')
+  else if (Number(age.value) < 18)    faltan.push('Edad (debes ser mayor de edad)')
+  if (!livesInCostaRica.value)        faltan.push('¿Vives en Costa Rica?')
+  if (livesInCostaRica.value === 'no' && vacio(countrySearch.value)) faltan.push('País')
+  if (vacio(fullAddress.value))       faltan.push('Dirección exacta')
+  if (vacio(adoptionReasons.value))   faltan.push('Motivos de adopción')
+  if (vacio(householdMembers.value))  faltan.push('Personas en el hogar')
+  if (vacio(profession.value))        faltan.push('Profesión')
+  if (vacio(dailyRoutine.value))      faltan.push('Rutina diaria')
+  if (vacio(hoursAlone.value))        faltan.push('Horas que estaría sola la mascota')
+  if (!termsAccepted.value)           faltan.push('Aceptar los Términos y Condiciones')
+  return faltan
+}
+
+function mostrarError(mensaje) {
+  errorEnvio.value = mensaje
+  nextTick(() => errorEnvioRef.value?.scrollIntoView({ behavior: 'smooth', block: 'center' }))
+}
+
+// Errores de validación del backend (ValidationProblemDetails) → un solo mensaje legible.
+function mensajeDeError(e) {
+  const data = e?.response?.data
+  if (data?.errors) return Object.values(data.errors).flat().join(' ')
+  return data?.message || 'No se pudo enviar la solicitud. Intenta de nuevo.'
+}
 
 async function submitForm() {
 
   errorEnvio.value = ''
+
+  const faltan = camposFaltantes()
+  if (faltan.length) {
+    mostrarError(`Completa los campos obligatorios: ${faltan.join(', ')}.`)
+    return
+  }
+
   enviandoSolicitud.value = true
 
   try {
@@ -263,10 +306,10 @@ async function submitForm() {
       nationalId: idCard.value,
       email: email.value,
       phone: `${selectedCountryObject.value.code} ${phone.value}`,
-      age: age.value,
+      age: Number(age.value),
       hasWhatsapp: isWhatsApp.value,
       livesInCostaRica: livesInCostaRica.value === 'si',
-      foreignCountry: countrySearch.value,
+      foreignCountry: livesInCostaRica.value === 'no' ? countrySearch.value.trim() : null,
       address: fullAddress.value,
       petNameSnapshot: selectedPet.value,
       reasonForPet: whyThisPet.value,
@@ -286,9 +329,9 @@ async function submitForm() {
     })
   } catch (e) {
     if (e?.response?.status === 409) {
-      alert('Ya enviaste una solicitud para esta mascota.')
+      mostrarError('Ya enviaste una solicitud para esta mascota.')
     } else {
-      errorEnvio.value = e?.response?.data?.message || 'No se pudo enviar la solicitud. Intenta de nuevo.'
+      mostrarError(mensajeDeError(e))
     }
   } finally {
     enviandoSolicitud.value = false
@@ -504,7 +547,7 @@ function goBack() {
 
                 <div class="field-group">
                   <label class="form-label">Edad <span class="req">*</span></label>
-                  <input class="form-input" type="number" v-model="age" required placeholder="Tu edad" />
+                  <input class="form-input" type="number" v-model="age" required min="18" max="120" placeholder="Tu edad" />
                 </div>
               </div>
 
@@ -526,6 +569,7 @@ function goBack() {
                   <input
                     class="form-input"
                     v-model="countrySearch"
+                    required
                     @input="showCountryDropdown = true"
                     placeholder="Escribe tu país..."
                   />
@@ -609,32 +653,6 @@ function goBack() {
             </div>
           </div>
 
-          <!-- ── Acciones ── -->
-          <p v-if="errorEnvio" class="submit-error">{{ errorEnvio }}</p>
-          <div class="actions-group">
-            <button type="submit" class="pet-btn" :disabled="!termsAccepted || enviandoSolicitud">
-              {{ enviandoSolicitud ? 'Enviando...' : 'Enviar solicitud' }}
-            </button>
-            <button type="button" class="pet-btn-outline" @click="goBack">
-              Volver
-            </button>
-          </div>
-
-        </form>
-      </div>
-
-      <!-- Estado de éxito -->
-      <div v-else class="success-screen">
-        <div class="success-icon-wrap">
-          <svg viewBox="0 0 48 48" fill="none">
-            <circle cx="24" cy="24" r="23" stroke="#3A473C" stroke-width="1.5"/>
-            <path d="M14 24l7 7 13-14" stroke="#3A473C" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-          </svg>
-        </div>
-        <h3>¡Solicitud enviada!</h3>
-        <p>Gracias por adoptar responsablemente.</p>
-      </div>
-
           <!-- ── Términos y Condiciones ── -->
           <div class="tc-wrapper">
             <label class="tc-checkbox-row">
@@ -666,6 +684,33 @@ function goBack() {
               </span>
             </label>
           </div>
+
+          <!-- ── Acciones ── -->
+          <p v-if="errorEnvio" ref="errorEnvioRef" class="submit-error">{{ errorEnvio }}</p>
+          <div class="actions-group">
+            <button type="submit" class="pet-btn" :disabled="!termsAccepted || enviandoSolicitud">
+              {{ enviandoSolicitud ? 'Enviando...' : 'Enviar solicitud' }}
+            </button>
+            <button type="button" class="pet-btn-outline" @click="goBack">
+              Volver
+            </button>
+          </div>
+
+        </form>
+      </div>
+
+      <!-- Estado de éxito -->
+      <div v-else class="success-screen">
+        <div class="success-icon-wrap">
+          <svg viewBox="0 0 48 48" fill="none">
+            <circle cx="24" cy="24" r="23" stroke="#3A473C" stroke-width="1.5"/>
+            <path d="M14 24l7 7 13-14" stroke="#3A473C" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <h3>¡Solicitud enviada!</h3>
+        <p>Gracias por adoptar responsablemente.</p>
+      </div>
+
 
     </div>
 

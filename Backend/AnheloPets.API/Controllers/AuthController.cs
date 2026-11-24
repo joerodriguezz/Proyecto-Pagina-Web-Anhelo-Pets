@@ -26,6 +26,17 @@ public class AuthController : ControllerBase
         return CreatedAtAction(nameof(Register), new { userId = result.UserId }, result);
     }
 
+    /// <summary>
+    /// Lo usa el formulario de registro antes de enviar el código de verificación,
+    /// para no mandarle correos al dueño de una cuenta existente.
+    /// </summary>
+    [HttpPost("email-available")]
+    public async Task<IActionResult> EmailAvailable([FromBody] PasswordResetRequestDto request)
+    {
+        if (request == null || string.IsNullOrWhiteSpace(request.Email)) return BadRequest();
+        return Ok(new { available = await _userService.IsEmailAvailable(request.Email) });
+    }
+
     [HttpPost("login")]
     public async Task<IActionResult> Login([FromBody] LoginDtoRequest request)
     {

@@ -13,6 +13,12 @@ export const register = async (user) => {
     return data
 }
 
+// Se consulta antes de enviar el código de verificación del registro.
+export const isEmailAvailable = async (email) => {
+    const { data } = await post('/api/auth/email-available', { email })
+    return data.available
+}
+
 export const logout = () => {
     clearToken()
 }

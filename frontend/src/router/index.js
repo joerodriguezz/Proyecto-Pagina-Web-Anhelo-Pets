@@ -161,10 +161,13 @@ const router = createRouter({
 
   routes,
 
-  scrollBehavior() {
-
+  scrollBehavior(to, from, savedPosition) {
+    // Enlaces con ancla (p. ej. /#faq desde el footer): bajar a esa sección,
+    // dejando espacio para la barra de navegación fija.
+    if (to.hash) return { el: to.hash, top: 90, behavior: 'smooth' }
+    // Botones atrás/adelante del navegador: volver a donde estaba.
+    if (savedPosition) return savedPosition
     return { top: 0 }
-
   }
 
 })

@@ -1,6 +1,7 @@
 <script setup>
 import { ref } from 'vue'
-import { RouterLink, useRoute } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
+import { useAuthStore } from '../../stores/useAuthStore'
 import {
   LayoutDashboard,
   PawPrint,
@@ -20,6 +21,16 @@ import {
 } from 'lucide-vue-next'
 
 const route = useRoute()
+const router = useRouter()
+const authStore = useAuthStore()
+
+// Antes "Cerrar sesión" era solo un enlace a /login: el token quedaba guardado y
+// volver a /admin abría el panel sin pedir credenciales.
+function cerrarSesion() {
+  mobileMenuOpen.value = false
+  authStore.logout()
+  router.replace('/login')
+}
 const sidebarOpen = ref(true)
 const mobileMenuOpen = ref(false)
 
@@ -89,10 +100,10 @@ const handleMobileNavClick = () => {
           <Globe class="footer-icon" :size="17" :stroke-width="1.9" />
           <span v-if="sidebarOpen">Ver sitio web</span>
         </RouterLink>
-        <RouterLink to="/login" class="nav-item-footer logout">
+        <a href="/login" class="nav-item-footer logout" @click.prevent="cerrarSesion">
           <LogOut class="footer-icon" :size="17" :stroke-width="1.9" />
           <span v-if="sidebarOpen">Cerrar sesión</span>
-        </RouterLink>
+        </a>
       </div>
     </aside>
 
@@ -154,10 +165,10 @@ const handleMobileNavClick = () => {
             <Globe class="footer-icon" :size="17" :stroke-width="1.9" />
             <span>Ver sitio web</span>
           </RouterLink>
-          <RouterLink to="/login" class="mobile-nav-item-footer logout" @click="closeMobileMenu">
+          <a href="/login" class="mobile-nav-item-footer logout" @click.prevent="cerrarSesion">
             <LogOut class="footer-icon" :size="17" :stroke-width="1.9" />
             <span>Cerrar sesión</span>
-          </RouterLink>
+          </a>
         </div>
       </aside>
     </Transition>

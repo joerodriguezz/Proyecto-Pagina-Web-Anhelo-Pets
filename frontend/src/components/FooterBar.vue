@@ -111,11 +111,11 @@
           Ver catálogo
         </RouterLink>
 
-        <RouterLink to="/nosotros#requisitos">
+        <RouterLink to="/#como-adoptar">
           Requisitos
         </RouterLink>
 
-        <RouterLink to="/nosotros#faq">
+        <RouterLink to="/#faq">
           Preguntas frecuentes
         </RouterLink>
 

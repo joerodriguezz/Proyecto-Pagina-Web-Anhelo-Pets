@@ -156,7 +156,7 @@ function toggleFaq(index) {
   <!-- ══════════════════════════════════
        CÓMO ADOPTAR
   ══════════════════════════════════ -->
-  <section class="how-section">
+  <section id="como-adoptar" class="how-section">
     <h2 class="section-title">¿Cómo adoptar?</h2>
     <p class="section-subtitle">5 pasos simples para encontrar a tu compañero ideal</p>
 
@@ -195,7 +195,7 @@ function toggleFaq(index) {
   <!-- ══════════════════════════════════
        PREGUNTAS FRECUENTES (FAQ)
   ══════════════════════════════════ -->
-  <section class="faq-section">
+  <section id="faq" class="faq-section">
     <div class="container">
       <h2 class="section-title">Preguntas frecuentes</h2>
       <p class="section-subtitle">Resolvemos las dudas más comunes sobre el proceso de adopción</p>

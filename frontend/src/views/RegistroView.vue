@@ -17,7 +17,7 @@ import {
   phoneCodesList
 } from '../data/paises'
 
-import { register } from '../services/authServices'
+import { register, isEmailAvailable } from '../services/authServices'
 
 console.log("Registro cargado")
 const router = useRouter()
@@ -319,6 +319,20 @@ async function crearCuenta() {
 
   if (password.value.length < 8) {
     error.value          = 'La contraseña debe tener mínimo 8 caracteres'
+    enviandoCodigo.value = false
+    return
+  }
+
+  // ── El correo no puede estar registrado (antes se enviaba el código igual) ──
+  try {
+    if (!(await isEmailAvailable(correo.value.trim()))) {
+      error.value          = 'Ya existe una cuenta con este correo'
+      enviandoCodigo.value = false
+      return
+    }
+  } catch (err) {
+    console.error('Error al validar el correo:', err)
+    error.value          = 'No se pudo validar el correo. Intenta de nuevo.'
     enviandoCodigo.value = false
     return
   }

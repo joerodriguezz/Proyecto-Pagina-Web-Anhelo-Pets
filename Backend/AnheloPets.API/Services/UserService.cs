@@ -50,6 +50,12 @@ public class UserService : IUserService
     }
 
 
+    public async Task<bool> IsEmailAvailable(string email)
+    {
+        var normalized = email.Trim().ToLower();
+        return !await _dbContext.UserContacts.AnyAsync(c => c.Email.ToLower() == normalized);
+    }
+
     public async Task<AuthResponseDto> Login(LoginDtoRequest request)
     {
         AuthUserDto authUser;

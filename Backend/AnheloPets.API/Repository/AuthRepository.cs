@@ -18,7 +18,8 @@ public class AuthRepository
     
     public async Task<AuthUserDto> Register(RegisterUserDto dto)
     {
-        var emailExists = await _context.UserContacts.AnyAsync(c => c.Email == dto.Email);
+        var normalizedEmail = dto.Email.Trim().ToLower();
+        var emailExists = await _context.UserContacts.AnyAsync(c => c.Email.ToLower() == normalizedEmail);
         if (emailExists)
         {
             throw new BadRequestException("Ya existe una cuenta con este correo.", "EMAIL_ALREADY_REGISTERED");
@@ -86,7 +87,7 @@ public class AuthRepository
         
         var userContacts = await _context.UserContacts
            .Include(c => c.User)
-           .FirstOrDefaultAsync(c => c.Email.Equals(request.Email));
+           .FirstOrDefaultAsync(c => c.Email.ToLower() == request.Email.Trim().ToLower());
         
         if (userContacts?.User == null)
         {
