@@ -4,14 +4,18 @@ import { RouterLink } from 'vue-router'
 import { usePetsStore } from '../../stores/usePetsStore'
 import { useRescuesStore } from '../../stores/useRescuesStore'
 import { getAdoptionRequests, mapAdoptionRequestDtoToRow } from '../../services/adoptionServices'
+import { getUsers } from '../../services/usersAdminServices'
+import { getDonations } from '../../services/donationServices'
+import { getVolunteers } from '../../services/volunteerServices'
 
 // ─── Stores ───────────────────────────────────────────────────
 const petsStore    = usePetsStore()
 const rescuesStore = useRescuesStore()
 
-// ─── localStorage (usuarios, donaciones aún en LS) ─
+// ─── Usuarios, donaciones y voluntarios (API real) ─────────────
 const usuarios    = ref([])
 const donaciones  = ref([])
+const voluntarios = ref([])
 
 // ─── Solicitudes de adopción (API real) ─────────────────────────
 const solicitudesAdopcion = ref([])
@@ -25,19 +29,24 @@ async function cargarSolicitudesAdopcion() {
   }
 }
 
-function cargar() {
-  try { usuarios.value    = JSON.parse(localStorage.getItem('anhelo_usuarios')    || '[]') } catch { usuarios.value    = [] }
-  try { donaciones.value  = JSON.parse(localStorage.getItem('anhelo_donaciones')  || '[]') } catch { donaciones.value  = [] }
+// Cada fuente se carga por separado: si una falla, el resto del panel sigue mostrando datos.
+async function cargarLista(destino, peticion) {
+  try {
+    const { data } = await peticion()
+    destino.value = data || []
+  } catch {
+    destino.value = []
+  }
 }
 
-function onStorage(e) {
-  const claves = ['anhelo_usuarios', 'anhelo_donaciones']
-  if (claves.includes(e.key)) cargar()
+function cargar() {
+  cargarLista(usuarios, getUsers)
+  cargarLista(donaciones, getDonations)
+  cargarLista(voluntarios, getVolunteers)
 }
 
 // ─── Selector de periodo (encabezado) ─────────────────────────
-// Componente puramente de navegación/visualización: reemplaza el
-// indicador estático de mes/año. No altera el cálculo de ningún KPI.
+// Define el mes que usan las "Donaciones del mes".
 const meses = [
   'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
   'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'
@@ -94,16 +103,17 @@ onMounted(() => {
   cargar()
   cargarSolicitudesAdopcion()
   rescuesStore.fetchRescues()
-  window.addEventListener('storage', onStorage)
+  // Sin esto el panel solo mostraba mascotas si antes se había abierto otra vista.
+  petsStore.fetchPets({ status: 'Todos' })
   document.addEventListener('click', handleClickOutsidePeriod)
 })
 onUnmounted(() => {
-  window.removeEventListener('storage', onStorage)
   document.removeEventListener('click', handleClickOutsidePeriod)
 })
 
-// ─── KPI 1 · Mascotas registradas ────────────────────────────
-const totalMascotas = computed(() => petsStore.pets.length)
+// ─── KPI 1 · Mascotas registradas (sin contar las dadas de baja) ─
+const mascotasVigentes = computed(() => petsStore.pets.filter(p => p.status !== 'Inactiva'))
+const totalMascotas = computed(() => mascotasVigentes.value.length)
 
 // ─── KPI 2 · Adopciones activas ──────────────────────────────
 const totalAdopciones = computed(() =>
@@ -118,20 +128,29 @@ const totalRescates = computed(() =>
 // ─── KPI 4 · Usuarios registrados ────────────────────────────
 const totalUsuarios = computed(() => usuarios.value.length)
 
-// ─── KPI 5 · Donaciones del mes (aprobadas, mes actual) ───────
-const donacionesMes = computed(() =>
-  donaciones.value
-    .filter(d => {
-      if (d.estado !== 'Aprobada' && d.estado !== 'Completada') return false
-      const f = new Date(d.fechaDonacion || d.fechaRegistro)
-      return f.getMonth() === mesActual && f.getFullYear() === añoActual
-    })
-    .reduce((sum, d) => sum + Number(d.monto || 0), 0)
+// ─── KPI 5 · Donaciones del mes (aprobadas, periodo seleccionado) ─
+// donatedAt llega como "YYYY-MM-DD": se lee a mano porque new Date() lo
+// interpreta en UTC y en Costa Rica el día 1 caería en el mes anterior.
+const donacionesDelPeriodo = computed(() =>
+  donaciones.value.filter(d => {
+    if (d.validationStatus !== 'Aprobada') return false
+    const [y, m] = String(d.donatedAt || d.createdAt || '').split('-').map(Number)
+    return y === selectedYear.value && m - 1 === selectedMonthIndex.value
+  })
 )
+
+// Colones y dólares se suman por separado.
+function sumarMoneda(moneda) {
+  return donacionesDelPeriodo.value
+    .filter(d => (d.currency || 'CRC') === moneda)
+    .reduce((sum, d) => sum + Number(d.amount || 0), 0)
+}
+const donacionesMes    = computed(() => sumarMoneda('CRC'))
+const donacionesMesUSD = computed(() => sumarMoneda('USD'))
 
 // ─── KPI 6 · Voluntarios activos ─────────────────────────────
 const totalVoluntarios = computed(() =>
-  usuarios.value.filter(u => u.solicitudVoluntario?.estado === 'Aprobada').length
+  voluntarios.value.filter(v => v.active && v.validationStatus === 'Aprobado').length
 )
 
 // ─── Solicitudes recientes ────────────────────────────────────
@@ -142,9 +161,9 @@ const solicitudesRecientes = computed(() =>
 )
 
 // ─── Estado de mascotas ───────────────────────────────────────
-const mascotasDisponibles = computed(() => petsStore.pets.filter(p => p.status === 'Disponible').length)
-const mascotasEnProceso   = computed(() => petsStore.pets.filter(p => p.status === 'En proceso').length)
-const mascotasAdoptadas   = computed(() => petsStore.pets.filter(p => p.status === 'Adoptada').length)
+const mascotasDisponibles = computed(() => mascotasVigentes.value.filter(p => p.status === 'Disponible').length)
+const mascotasEnProceso   = computed(() => mascotasVigentes.value.filter(p => p.status === 'En proceso').length)
+const mascotasAdoptadas   = computed(() => mascotasVigentes.value.filter(p => p.status === 'Adoptada').length)
 
 function pct(n) {
   const total = totalMascotas.value
@@ -304,7 +323,10 @@ const donutSegments = computed(() => {
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
         </div>
         <div class="kpi-value kpi-value--money">₡ {{ formatMonto(donacionesMes) }}</div>
-        <div class="kpi-label">Donaciones del mes</div>
+        <div class="kpi-label">
+          Donaciones de {{ meses[selectedMonthIndex].toLowerCase() }}
+          <template v-if="donacionesMesUSD"> · + $ {{ formatMonto(donacionesMesUSD) }}</template>
+        </div>
       </div>
 
       <div class="kpi-card k6">
@@ -511,9 +533,9 @@ const donutSegments = computed(() => {
               </div>
             </div>
             <div class="summary-item">
-              <span class="summary-label">Donaciones este mes</span>
+              <span class="summary-label">Donaciones de {{ meses[selectedMonthIndex].toLowerCase() }}</span>
               <div class="summary-val-wrap">
-                <span class="summary-val summary-val--money">₡ {{ formatMonto(donacionesMes) }}</span>
+                <span class="summary-val summary-val--money">₡ {{ formatMonto(donacionesMes) }}<template v-if="donacionesMesUSD"> · $ {{ formatMonto(donacionesMesUSD) }}</template></span>
               </div>
             </div>
           </div>

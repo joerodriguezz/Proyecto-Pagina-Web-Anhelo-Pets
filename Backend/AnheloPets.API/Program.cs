@@ -128,8 +128,12 @@ connectionStringBuilder.Timeout = Math.Max(connectionStringBuilder.Timeout, 15);
 connectionStringBuilder.CommandTimeout = Math.Max(connectionStringBuilder.CommandTimeout, 60);
 
 
-builder.Services.AddDbContext<AnheloPetsDbContext>(options =>
-    options.UseNpgsql(connectionStringBuilder.ConnectionString));
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<AuditSaveChangesInterceptor>();
+builder.Services.AddDbContext<AnheloPetsDbContext>((sp, options) =>
+    options
+        .UseNpgsql(connectionStringBuilder.ConnectionString, AnheloPetsDbContext.ConfigureNpgsql)
+        .AddInterceptors(sp.GetRequiredService<AuditSaveChangesInterceptor>()));
 
 // CORS para Vue
 builder.Services.AddCors(options =>

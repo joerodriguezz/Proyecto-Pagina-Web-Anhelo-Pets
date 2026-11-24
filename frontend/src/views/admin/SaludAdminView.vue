@@ -1,28 +1,15 @@
 ﻿<script setup>
-import { ref, computed, watch, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { usePetsStore } from '../../stores/usePetsStore'
 import {
   getHealthRecords,
-  createHealthRecord,
+  createHealthRecords,
+  groupHealthRecordsByAnimal,
 } from '../../services/healthServices'
 import { getVeterinarians, createVeterinarian } from '../../services/veterinarianServices'
 import { getFosterHomes } from '../../services/fosterHomeServices'
-import { registrarAuditoria } from '../../composables/useAuditLog'
 
 const store = usePetsStore()
-
-/* ─── Usuario actual (misma fuente que usa useAuditLog.js) ────────
-     useAuditLog toma el usuario desde 'anhelo_usuario_actual' en
-     localStorage; usamos la misma clave para poder completar
-     `createdBy` al crear un registro médico. ───────────────────── */
-const USUARIO_ACTUAL_KEY = 'anhelo_usuario_actual'
-function getUsuarioActual() {
-  try {
-    return JSON.parse(localStorage.getItem(USUARIO_ACTUAL_KEY)) || null
-  } catch {
-    return null
-  }
-}
 
 /* ─── Veterinarios ────────────────────────────────────────── */
 const veterinarios = ref([])
@@ -83,11 +70,8 @@ async function guardarVeterinarioRapido() {
 }
 
 /* Resuelve el veterinarianId (formato requerido por el backend) a
-   partir del nombre seleccionado en el formulario. No existe un
-   servicio de Voluntarios/Usuarios provisto para esta integración,
-   por lo que se usa el mismo listado de `veterinarios` (localStorage)
-   que ya alimentaba los selectores, tomando `veterinarianId` si el
-   registro lo trae, o `id` como respaldo. */
+   partir del nombre seleccionado en el formulario, usando la lista
+   de veterinarios activos que viene de la API. */
 function resolverVeterinarianId(nombre) {
   if (!nombre) return null
   const vet = veterinarios.value.find(v => v.nombre === nombre)
@@ -243,74 +227,17 @@ function pasoAnterior() {
      para no tener que tocar ningún computed ni el template. ────── */
 const datos = ref({})
 
-/* El backend expone un único recurso genérico "MedicalRecords"
-   (diagnosis, treatment, notes, visitDate, veterinarianId, createdBy).
-   No existen columnas específicas para vacunas/tratamientos, así que
-   la información propia de cada sección (tipo de vacuna, próxima
-   dosis, dosis, peso, etc.) se serializa en `notes` como JSON con un
-   campo `tipo` que permite reconstruir las 3 categorías al leer. */
+/* El tipo de registro (historial / vacuna / tratamiento) y sus campos
+   propios viajan como JSON en `notes`; la lectura está en
+   groupHealthRecordsByAnimal (healthServices.js). */
 function serializarNotas(extra) {
-  try {
-    return JSON.stringify(extra)
-  } catch {
-    return '{}'
-  }
-}
-function parsearNotas(notes) {
-  if (!notes) return {}
-  try {
-    return JSON.parse(notes) || {}
-  } catch {
-    return {}
-  }
+  return JSON.stringify(extra)
 }
 
 async function cargarDatosBackend() {
-  const agrupado = {}
-  store.pets.forEach(pet => {
-    agrupado[pet.id] = { medicalHistory: [], vaccines: [], treatments: [] }
-  })
-
   try {
-    const { data: registrosBackend } = await getHealthRecords()
-    ;(registrosBackend || []).forEach(rec => {
-      const extra = parsearNotas(rec.notes)
-      const pid = rec.animalId
-      if (!agrupado[pid]) agrupado[pid] = { medicalHistory: [], vaccines: [], treatments: [] }
-
-      if (extra.tipo === 'vacuna') {
-        agrupado[pid].vaccines.push({
-          id: rec.id,
-          tipo: extra.tipoVacuna || '',
-          fechaAplicacion: rec.visitDate || '',
-          proximaDosis: extra.proximaDosis || '',
-          vet: extra.vet || '',
-          observaciones: extra.observaciones || '',
-          creadoEn: rec.createdAt || rec.creadoEn || '',
-        })
-      } else if (extra.tipo === 'tratamiento') {
-        agrupado[pid].treatments.push({
-          id: rec.id,
-          tipo: extra.tipoTratamiento || '',
-          medicamento: rec.treatment || '',
-          dosis: extra.dosis || '',
-          fecha: rec.visitDate || '',
-          observaciones: extra.observaciones || '',
-          creadoEn: rec.createdAt || rec.creadoEn || '',
-        })
-      } else {
-        agrupado[pid].medicalHistory.push({
-          id: rec.id,
-          fecha: rec.visitDate || '',
-          vet: extra.vet || '',
-          peso: extra.peso || '',
-          diagnostico: rec.diagnosis || '',
-          observaciones: extra.observaciones || '',
-          creadoEn: rec.createdAt || rec.creadoEn || '',
-        })
-      }
-    })
-    datos.value = agrupado
+    const { data } = await getHealthRecords()
+    datos.value = groupHealthRecordsByAnimal(data)
   } catch (e) {
     showToast('error', 'No se pudieron cargar los expedientes médicos.')
   }
@@ -321,12 +248,6 @@ onMounted(() => {
   cargarDatosBackend()
   cargarVeterinarios()
   cargarCasasCuna()
-})
-
-// Si cambia la lista de mascotas (carga asíncrona del store), se
-// vuelve a consultar el backend para incluir/mantener sus expedientes.
-watch(() => store.pets.length, () => {
-  cargarDatosBackend()
 })
 
 /* ─── Formulario unificado (Historial + Vacuna + Tratamiento) ── */
@@ -436,8 +357,6 @@ async function confirmarGuardar() {
   if (!pid) return
 
   guardandoExpediente.value = true
-  const usuarioActual = getUsuarioActual()
-  const creadoPor = usuarioActual?.id ?? usuarioActual?._id ?? null
 
   // Veterinario responsable del historial (obligatorio en el form).
   const vetIdHistorial = resolverVeterinarianId(form.value.vet)
@@ -447,6 +366,14 @@ async function confirmarGuardar() {
   // El tratamiento no tiene selector propio de veterinario en el
   // formulario, así que se asocia al veterinario responsable general.
   const vetIdTratamiento = vetIdHistorial
+
+  if (!vetIdHistorial) {
+    guardandoExpediente.value = false
+    errores.value = { ...errores.value, vet: 'Selecciona un veterinario de la lista' }
+    pasoActual.value = 2
+    showToast('error', 'El veterinario indicado no existe. Elígelo de la lista.')
+    return
+  }
 
   const payloadHistorial = {
     animalId: pid,
@@ -462,7 +389,6 @@ async function confirmarGuardar() {
       observaciones: form.value.observaciones_h,
     }),
     visitDate: form.value.fecha,
-    createdBy: creadoPor,
   }
   const incluyeVacuna = vacunaTieneDatos()
   const incluyeTratamiento = tratamientoTieneDatos()
@@ -480,7 +406,6 @@ async function confirmarGuardar() {
       observaciones: form.value.observaciones_v,
     }),
     visitDate: form.value.fechaAplicacion,
-    createdBy: creadoPor,
   } : null
   const payloadTratamiento = incluyeTratamiento ? {
     animalId: pid,
@@ -494,15 +419,12 @@ async function confirmarGuardar() {
       observaciones: form.value.observaciones_t,
     }),
     visitDate: form.value.fechaTrat,
-    createdBy: creadoPor,
   } : null
 
   try {
-    await Promise.all([
-      createHealthRecord(payloadHistorial),
-      ...(payloadVacuna ? [createHealthRecord(payloadVacuna)] : []),
-      ...(payloadTratamiento ? [createHealthRecord(payloadTratamiento)] : []),
-    ])
+    // Una sola petición transaccional: o se guarda todo o nada,
+    // así reintentar después de un error no duplica registros.
+    await createHealthRecords([payloadHistorial, payloadVacuna, payloadTratamiento].filter(Boolean))
 
     const partesRegistradas = [
       'historial médico',
@@ -510,31 +432,13 @@ async function confirmarGuardar() {
       incluyeTratamiento ? `tratamiento (${form.value.tipoTratamiento})` : null,
     ].filter(Boolean).join(', ')
 
-    registrarAuditoria({
-      modulo: 'Salud',
-      accion: `Registró expediente médico de ${petSeleccionada.value?.name || 'una mascota'}`,
-      tipoAccion: 'crear',
-      elemento: petSeleccionada.value?.name || '',
-      elementoId: pid,
-      descripcion: `Se registró ${partesRegistradas} para ${petSeleccionada.value?.name || 'la mascota'}.`,
-      estado: 'Exitoso',
-    })
 
     await cargarDatosBackend()
     resetForm()
     showModalRegistrar.value = false
     showToast('success', 'Expediente médico guardado correctamente')
   } catch (e) {
-    registrarAuditoria({
-      modulo: 'Salud',
-      accion: `Intentó registrar expediente médico de ${petSeleccionada.value?.name || 'una mascota'}`,
-      tipoAccion: 'crear',
-      elemento: petSeleccionada.value?.name || '',
-      elementoId: pid,
-      descripcion: 'Ocurrió un error al guardar el expediente médico en el servidor.',
-      estado: 'Fallido',
-    })
-    showToast('error', 'Error al guardar. Intenta de nuevo.')
+    showToast('error', e?.response?.data?.message || 'Error al guardar. Intenta de nuevo.')
   }
   guardandoExpediente.value = false
 }

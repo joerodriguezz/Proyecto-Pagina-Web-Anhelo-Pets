@@ -1,7 +1,6 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 
-import { registrarAuditoria } from '../../composables/useAuditLog'
 import { getDonations, updateDonationStatus } from '../../services/donationServices'
 
 // ─── Datos desde el backend ────────────────────────────────────
@@ -54,29 +53,11 @@ async function cargarDonaciones() {
     const lista = Array.isArray(data) ? data : (data?.donations || data?.data || [])
     todasDonaciones.value = lista.map(mapDonacion)
 
-    registrarAuditoria({
-      modulo: 'Donaciones',
-      accion: 'Consultó el listado de donaciones',
-      // AUDIT_TIPOS_ACCION no incluye un tipo "consultar"; se usa 'editar'
-      // como el más cercano disponible sin modificar useAuditLog.js.
-      tipoAccion: 'editar',
-      elemento: 'Listado de donaciones',
-      descripcion: `Se cargaron ${todasDonaciones.value.length} donaciones desde el servidor.`,
-      estado: 'Exitoso',
-    })
   } catch (e) {
     console.error('Error al cargar donaciones:', e)
     errorCarga.value = 'No se pudieron cargar las donaciones. Intenta de nuevo más tarde.'
     todasDonaciones.value = []
 
-    registrarAuditoria({
-      modulo: 'Donaciones',
-      accion: 'Consultó el listado de donaciones',
-      tipoAccion: 'editar',
-      elemento: 'Listado de donaciones',
-      descripcion: `Falló la carga de donaciones: ${e?.message || 'error desconocido'}.`,
-      estado: 'Fallido',
-    })
   } finally {
     cargando.value = false
   }
@@ -244,30 +225,9 @@ async function cambiarEstado(nuevoEstado) {
     todasDonaciones.value[idx].estado = nuevoEstado
     donacionActual.value.estado = nuevoEstado
 
-    registrarAuditoria({
-      modulo: 'Donaciones',
-      accion: nuevoEstado === 'Aprobada' ? 'Aprobó una donación' : 'Rechazó una donación',
-      tipoAccion: nuevoEstado === 'Aprobada' ? 'aprobar' : 'rechazar',
-      elemento: donacionActual.value.nombre || 'Anónimo',
-      elementoId: donacionActual.value.id,
-      descripcion: `Donación de ${simboloMoneda(donacionActual.value.moneda)} ${formatMonto(donacionActual.value.monto)} marcada como ${nuevoEstado}.`,
-      estado: 'Exitoso',
-      valoresAnteriores: { estado: estadoAnterior },
-      valoresNuevos: { estado: nuevoEstado },
-    })
   } catch (e) {
     console.error('Error al actualizar el estado de la donación:', e)
 
-    registrarAuditoria({
-      modulo: 'Donaciones',
-      accion: nuevoEstado === 'Aprobada' ? 'Aprobó una donación' : 'Rechazó una donación',
-      tipoAccion: nuevoEstado === 'Aprobada' ? 'aprobar' : 'rechazar',
-      elemento: donacionActual.value.nombre || 'Anónimo',
-      elementoId: donacionActual.value.id,
-      descripcion: `Falló el cambio de estado a "${nuevoEstado}": ${e?.message || 'error desconocido'}.`,
-      estado: 'Fallido',
-      valoresAnteriores: { estado: estadoAnterior },
-    })
     // No se rompe la interfaz: el modal permanece abierto y el estado
     // local no se toca si la llamada al backend falla.
   }

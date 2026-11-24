@@ -8,5 +8,6 @@ public interface IAnimalMedicalRecordService
     Task<List<AnimalMedicalRecordDto>> GetByAnimal(string animalId);
     Task<AnimalMedicalRecordDto?> GetById(long id);
     Task<AnimalMedicalRecordDto> Create(AnimalMedicalRecordDto dto);
+    Task<List<AnimalMedicalRecordDto>> CreateMany(List<AnimalMedicalRecordDto> dtos);
     Task<bool> Delete(long id);
 }

@@ -21,11 +21,19 @@ public class AuditActorFilter : IActionFilter
 
         foreach (var arg in context.ActionArguments.Values)
         {
-            if (arg == null || arg.GetType().Namespace != "AnheloPets.API.DTOs") continue;
+            // Acepta un DTO suelto o una lista de DTOs (p. ej. POST /api/MedicalRecords/batch).
+            var items = arg is System.Collections.IEnumerable list and not string
+                ? list.Cast<object?>()
+                : new[] { arg };
 
-            Set(arg, "CreatedBy", actor);
-            Set(arg, "ModifiedBy", actor);
-            Set(arg, "ValidatedByUserId", userId);
+            foreach (var item in items)
+            {
+                if (item == null || item.GetType().Namespace != "AnheloPets.API.DTOs") continue;
+
+                Set(item, "CreatedBy", actor);
+                Set(item, "ModifiedBy", actor);
+                Set(item, "ValidatedByUserId", userId);
+            }
         }
     }
 

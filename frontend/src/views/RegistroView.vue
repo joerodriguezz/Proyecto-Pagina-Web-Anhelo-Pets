@@ -164,7 +164,8 @@ async function verificarCodigo() {
   } catch (err) {
     console.error(err)
     success.value = false
-    errorVerificacion.value = 'No se pudo crear el usuario'
+    // El backend responde "Ya existe una cuenta con este correo." si está repetido.
+    errorVerificacion.value = err?.response?.data?.message || 'No se pudo crear el usuario'
     verificandoCodigo.value = false
     return
   }
@@ -318,17 +319,6 @@ async function crearCuenta() {
 
   if (password.value.length < 8) {
     error.value          = 'La contraseña debe tener mínimo 8 caracteres'
-    enviandoCodigo.value = false
-    return
-  }
-
-  const usuarios     = JSON.parse(localStorage.getItem('anhelo_usuarios')) || []
-  const correoExiste = usuarios.find(u =>
-    u.correo.toLowerCase() === correo.value.toLowerCase()
-  )
-
-  if (correoExiste) {
-    error.value          = 'Ya existe una cuenta con este correo'
     enviandoCodigo.value = false
     return
   }

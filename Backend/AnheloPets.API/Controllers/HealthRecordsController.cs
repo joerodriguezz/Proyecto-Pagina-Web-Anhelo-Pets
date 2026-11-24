@@ -44,6 +44,13 @@ public class MedicalRecordsController : ControllerBase
         return CreatedAtAction(nameof(GetById), new { id = created.AnimalMedicalRecordId }, created);
     }
 
+    /// <summary>Historial + vacuna + tratamiento de una visita, en una sola transacción.</summary>
+    [HttpPost("batch")]
+    public async Task<ActionResult<List<AnimalMedicalRecordDto>>> CreateMany(List<AnimalMedicalRecordDto> dtos)
+    {
+        return Ok(await _service.CreateMany(dtos));
+    }
+
     [HttpDelete("{id}")]
     public async Task<ActionResult> Delete(long id)
     {

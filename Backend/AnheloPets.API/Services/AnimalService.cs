@@ -61,12 +61,12 @@ public class AnimalService : IAnimalService
 
     public async Task<AnimalDto?> ChangeStatus(string id, string status)
     {
-        using var command = CreateCommand(
-            "UPDATE anhelopets.animals SET animal_status = @status, modified_at = NOW(), modified_by = 'api' WHERE animal_id = @id");
+        // Con EF (no SQL directo) para que el cambio quede en la auditoría.
+        var animal = await _dbContext.Animals.FindAsync(id);
+        if (animal == null) return null;
 
-        AddParameter(command, "id", id);
-        AddParameter(command, "status", status);
-        ExecuteNonQuery(command);
+        animal.AnimalStatus = status;
+        await _dbContext.SaveChangesAsync();
 
         return GetById(id);
     }

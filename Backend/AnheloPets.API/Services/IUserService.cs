@@ -11,4 +11,5 @@ public interface IUserService
     Task ResetPasswordByEmail(ResetPasswordDto request);
     Task<AuthResponseDto?> UploadProfilePhoto(string userId, IFormFile file);
     Task<AuthResponseDto?> DeleteProfilePhoto(string userId);
+    Task<AuthResponseDto?> UpdateProfile(string userId, UpdateMyProfileDto dto);
 }

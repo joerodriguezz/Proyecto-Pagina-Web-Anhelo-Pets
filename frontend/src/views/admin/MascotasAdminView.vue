@@ -4,11 +4,10 @@ import Icon from '../../components/Icon.vue'
 import { usePetsStore } from '../../stores/usePetsStore'
 import { useRescuesStore } from '../../stores/useRescuesStore'
 import { createAnimals, uploadAnimalPhoto, getAnimalPhotos, deleteAnimalPhoto } from '../../services/petServices.js'
-import { registrarAuditoria } from '../../composables/useAuditLog'
 import { getFosterHomes, createFosterHome } from '../../services/fosterHomeServices'
 import { getActivePlacementByAnimal, createFosterPlacement, endFosterPlacement, getAllFosterPlacements } from '../../services/fosterPlacementServices'
 import { getAdoptionRequests, mapAdoptionRequestDtoToRow } from '../../services/adoptionServices'
-import { getHealthRecords } from '../../services/healthServices'
+import { getHealthRecords, groupHealthRecordsByAnimal } from '../../services/healthServices'
 
 const store        = usePetsStore()
 const rescuesStore = useRescuesStore()
@@ -366,11 +365,6 @@ async function removeImage(index) {
   if (img?.animalPhotoId && editingPetId.value) {
     try {
       await deleteAnimalPhoto(editingPetId.value, img.animalPhotoId)
-      registrarAuditoria({
-        modulo: 'Mascotas', accion: 'Eliminó una foto', tipoAccion: 'editar',
-        elemento: formData.value.name || editingPetId.value, elementoId: editingPetId.value,
-        descripcion: `Se eliminó una foto del expediente de "${formData.value.name}".`,
-      })
     } catch (err) {
       console.error('Error al borrar la foto:', err)
       showToast('error', 'No se pudo borrar la foto')
@@ -417,11 +411,6 @@ async function subirFotosNuevas(animalId, petName) {
         uploadAnimalPhoto(animalId, img.file, i === 0 && !formData.value.images.some(x => x.animalPhotoId))
       )
     )
-    registrarAuditoria({
-      modulo: 'Mascotas', accion: 'Agregó fotos', tipoAccion: 'editar',
-      elemento: petName, elementoId: animalId,
-      descripcion: `Se agregaron ${nuevas.length} foto(s) al expediente de "${petName}".`,
-    })
   } catch (err) {
     console.error('Error al subir fotos:', err)
     showToast('error', 'Mascota guardada, pero una foto no se pudo subir')
@@ -442,11 +431,6 @@ async function savePet() {
       await subirFotosNuevas(editingPetId.value, petData.name)
       await reconciliarCasaCuna(editingPetId.value)
       await store.fetchPets({ status: 'Todos' })
-      registrarAuditoria({
-        modulo: 'Mascotas', accion: 'Editó una mascota', tipoAccion: 'editar',
-        elemento: petData.name, elementoId: editingPetId.value,
-        descripcion: `Se actualizó la información de "${petData.name}".`,
-      })
       showToast('success', 'Mascota actualizada correctamente')
     } catch (err) {
       console.error('Error al actualizar mascota:', err)
@@ -462,11 +446,6 @@ async function savePet() {
         await reconciliarCasaCuna(created.id)
       }
       await store.fetchPets({ status: 'Todos' })
-      registrarAuditoria({
-        modulo: 'Mascotas', accion: 'Registró una mascota', tipoAccion: 'crear',
-        elemento: petData.name, elementoId: created?.id,
-        descripcion: `Se registró la mascota "${petData.name}" (${petData.type}, ${petData.breed}).`,
-      })
       showToast('success', 'Mascota registrada correctamente')
     } catch (err) {
       const detail = err.response?.data?.message || err.response?.data || err.message
@@ -588,12 +567,6 @@ async function confirmStatusChange() {
   try {
     await store.changeStatus(statusTargetPet.value.id, pendingStatus.value)
     await store.fetchPets({ status: 'Todos' })
-    registrarAuditoria({
-      modulo: 'Mascotas', accion: 'Cambió el estado de una mascota', tipoAccion: 'estado',
-      elemento: statusTargetPet.value.name, elementoId: statusTargetPet.value.id,
-      valoresAnteriores: { estado: estadoAnterior },
-      valoresNuevos: { estado: pendingStatus.value },
-    })
   } catch (err) {
     console.error('Error al cambiar el estado:', err)
     showToast('error', 'No se pudo cambiar el estado')
@@ -613,11 +586,6 @@ async function toggleActive(pet) {
     try {
       await store.changeStatus(pet.id, 'Disponible')
       await store.fetchPets({ status: 'Todos' })
-      registrarAuditoria({
-        modulo: 'Mascotas', accion: 'Reactivó una mascota', tipoAccion: 'estado',
-        elemento: pet.name, elementoId: pet.id,
-        valoresAnteriores: { estado: 'Inactiva' }, valoresNuevos: { estado: 'Disponible' },
-      })
     } catch (err) {
       console.error('Error al reactivar la mascota:', err)
       showToast('error', 'No se pudo reactivar la mascota')
@@ -639,11 +607,6 @@ async function confirmDeactivate() {
   try {
     await store.deactivatePet(deactivateTarget.value.id)
     await store.fetchPets({ status: 'Todos' })
-    registrarAuditoria({
-      modulo: 'Mascotas', accion: 'Desactivó una mascota', tipoAccion: 'estado',
-      elemento: deactivateTarget.value.name, elementoId: deactivateTarget.value.id,
-      descripcion: `"${deactivateTarget.value.name}" pasó a estado Inactiva.`,
-    })
   } catch (err) {
     console.error('Error al desactivar la mascota:', err)
     showToast('error', 'No se pudo desactivar la mascota')
@@ -677,60 +640,15 @@ function getNombreCasaCuna(pet) {
 // 'anhelo_solicitudes'), claves que nada en la app actual escribe —
 // por eso el expediente y la línea de tiempo salían siempre vacíos.
 // ─────────────────────────────────────────────
-function parsearNotasSalud(notes) {
-  if (!notes) return {}
-  try {
-    return JSON.parse(notes) || {}
-  } catch {
-    return {}
-  }
-}
 const datosSalud = ref({})
 async function cargarDatosSalud() {
-  const agrupado = {}
   try {
-    const { data: registrosBackend } = await getHealthRecords()
-    ;(registrosBackend || []).forEach(rec => {
-      const extra = parsearNotasSalud(rec.notes)
-      const pid = rec.animalId
-      if (!agrupado[pid]) agrupado[pid] = { medicalHistory: [], vaccines: [], treatments: [] }
-
-      if (extra.tipo === 'vacuna') {
-        agrupado[pid].vaccines.push({
-          id: rec.id,
-          tipo: extra.tipoVacuna || '',
-          fechaAplicacion: rec.visitDate || '',
-          proximaDosis: extra.proximaDosis || '',
-          vet: extra.vet || '',
-          observaciones: extra.observaciones || '',
-          creadoEn: rec.createdAt || '',
-        })
-      } else if (extra.tipo === 'tratamiento') {
-        agrupado[pid].treatments.push({
-          id: rec.id,
-          tipo: extra.tipoTratamiento || '',
-          medicamento: rec.treatment || '',
-          dosis: extra.dosis || '',
-          fecha: rec.visitDate || '',
-          observaciones: extra.observaciones || '',
-          creadoEn: rec.createdAt || '',
-        })
-      } else {
-        agrupado[pid].medicalHistory.push({
-          id: rec.id,
-          fecha: rec.visitDate || '',
-          vet: extra.vet || '',
-          peso: extra.peso || '',
-          diagnostico: rec.diagnosis || '',
-          observaciones: extra.observaciones || '',
-          creadoEn: rec.createdAt || '',
-        })
-      }
-    })
+    const { data } = await getHealthRecords()
+    datosSalud.value = groupHealthRecordsByAnimal(data)
   } catch (err) {
     console.error('Error al cargar los expedientes médicos:', err)
+    datosSalud.value = {}
   }
-  datosSalud.value = agrupado
 }
 
 const expedienteHistorialMedico = computed(() => {

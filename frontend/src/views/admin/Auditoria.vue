@@ -1,13 +1,26 @@
 <script setup>
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
-import { getAuditLog } from '../../composables/useAuditLog'
+import { getAuditLogs, mapAuditLogDto } from '../../services/auditServices'
 
 // ─────────────────────────────────────────────
-// Datos
+// Datos (tabla audit_logs, escrita por el backend)
 // ─────────────────────────────────────────────
 const registros = ref([])
-function cargarRegistros() {
-  registros.value = getAuditLog()
+const cargando  = ref(false)
+const errorCarga = ref('')
+async function cargarRegistros() {
+  cargando.value = true
+  errorCarga.value = ''
+  try {
+    // Últimos 90 días (valor por defecto del backend).
+    const { data } = await getAuditLogs()
+    registros.value = (data || []).map(mapAuditLogDto)
+  } catch (e) {
+    registros.value = []
+    errorCarga.value = 'No se pudo cargar la auditoría. Intenta de nuevo.'
+  } finally {
+    cargando.value = false
+  }
 }
 onMounted(() => {
   cargarRegistros()
@@ -37,12 +50,10 @@ const filterUsuario    = ref('')
 const fechaInicio      = ref('')
 const fechaFin         = ref('')
 
-const MODULO_TABS = ['Todos', 'Mascotas', 'Adopciones', 'Rescates', 'Salud', 'Usuarios', 'Donaciones', 'Voluntarios', 'Autenticación']
+const MODULO_TABS = ['Todos', 'Mascotas', 'Adopciones', 'Rescates', 'Salud', 'Casas cuna', 'Usuarios', 'Donaciones', 'Voluntarios', 'Autenticación']
 const ESTADO_TABS = ['Todos', 'Exitoso', 'Fallido']
 
-// NOTA: los "value" deben coincidir con el valor real que guarda useAuditLog
-// para el campo tipoAccion de cada registro. Si el sistema de auditoría usa
-// otras claves para inicio/cierre de sesión, ajustar 'login' / 'logout' aquí.
+// Coinciden con action_type que escribe el backend.
 const TIPO_ACCION_OPTIONS = [
   { value: 'crear',    label: 'Crear' },
   { value: 'editar',   label: 'Editar' },
@@ -50,8 +61,8 @@ const TIPO_ACCION_OPTIONS = [
   { value: 'aprobar',  label: 'Aprobar' },
   { value: 'rechazar', label: 'Rechazar' },
   { value: 'estado',   label: 'Cambio de estado' },
+  { value: 'password', label: 'Contraseña' },
   { value: 'login',    label: 'Inicio de sesión' },
-  { value: 'logout',   label: 'Cierre de sesión' },
 ]
 
 const hayFiltros = computed(() =>
@@ -168,11 +179,15 @@ function resetPagina() { currentPage.value = 1 }
 // ─────────────────────────────────────────────
 // KPIs
 // ─────────────────────────────────────────────
-function hoyStr() { return new Date().toISOString().slice(0, 10) }
+// Fechas locales (no UTC), igual que r.fecha.
+function fechaLocal(d) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+function hoyStr() { return fechaLocal(new Date()) }
 function haceNDias(n) {
   const d = new Date()
   d.setDate(d.getDate() - n)
-  return d.toISOString().slice(0, 10)
+  return fechaLocal(d)
 }
 
 const stats = computed(() => {
@@ -481,7 +496,16 @@ function formatCampo(v) {
         </div>
       </div>
 
-      <div v-if="filteredRegistros.length === 0" class="empty-state">
+      <div v-if="cargando" class="empty-state">
+        <p class="empty-title">Cargando auditoría…</p>
+      </div>
+
+      <div v-else-if="errorCarga" class="empty-state">
+        <p class="empty-title">{{ errorCarga }}</p>
+        <button class="btn btn--ghost" @click="cargarRegistros">Reintentar</button>
+      </div>
+
+      <div v-else-if="filteredRegistros.length === 0" class="empty-state">
         <svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
         <p class="empty-title">{{ hayFiltros ? 'Sin resultados para los filtros aplicados' : 'Aún no hay registros de auditoría' }}</p>
         <p class="empty-sub">{{ hayFiltros ? 'Ajusta los filtros para ver más resultados.' : 'Las acciones del sistema aparecerán aquí automáticamente.' }}</p>

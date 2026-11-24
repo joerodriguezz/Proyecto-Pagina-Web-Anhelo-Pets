@@ -2,7 +2,6 @@
 import { escapeHtml } from '../../utils/escapeHtml'
 import { ref, computed, watch, onMounted } from 'vue'
 import { ubicacionesCR } from '../../data/ubicaciones'
-import { registrarAuditoria } from '../../composables/useAuditLog'
 import {
   getVolunteers,
   updateVolunteer,
@@ -132,29 +131,11 @@ async function cargarVoluntarios() {
     const lista = Array.isArray(data) ? data : (data?.volunteers || data?.data || [])
     voluntarios.value = lista.map(mapVoluntario)
 
-    registrarAuditoria({
-      modulo: 'Voluntarios',
-      accion: 'Consultó el listado de voluntarios',
-      // AUDIT_TIPOS_ACCION no incluye un tipo "consultar"; se usa 'editar'
-      // como el más cercano disponible sin modificar useAuditLog.js.
-      tipoAccion: 'editar',
-      elemento: 'Listado de voluntarios',
-      descripcion: `Se cargaron ${voluntarios.value.length} solicitudes de voluntariado desde el servidor.`,
-      estado: 'Exitoso',
-    })
   } catch (e) {
     console.error('Error al cargar voluntarios:', e)
     errorCarga.value = 'No se pudieron cargar los voluntarios. Intenta de nuevo más tarde.'
     voluntarios.value = []
 
-    registrarAuditoria({
-      modulo: 'Voluntarios',
-      accion: 'Consultó el listado de voluntarios',
-      tipoAccion: 'editar',
-      elemento: 'Listado de voluntarios',
-      descripcion: `Falló la carga de voluntarios: ${e?.message || 'error desconocido'}.`,
-      estado: 'Fallido',
-    })
   } finally {
     cargando.value = false
   }
@@ -290,30 +271,9 @@ async function ejecutarAprobar(usuario) {
   try {
     await updateVolunteerStatus(usuario.id, 'Aprobar')
     await cargarVoluntarios()
-    registrarAuditoria({
-      modulo: 'Voluntarios',
-      accion: 'Aprobó una solicitud de voluntariado',
-      tipoAccion: 'aprobar',
-      elemento: usuario.solicitudVoluntario?.nombre || usuario.nombre,
-      elementoId: usuario.id,
-      descripcion: `Solicitud de voluntariado de "${usuario.solicitudVoluntario?.nombre || usuario.nombre}" aprobada.`,
-      estado: 'Exitoso',
-      valoresAnteriores: { estado: estadoAnterior },
-      valoresNuevos: { estado: 'Aprobada' },
-    })
     mostrarToast('Solicitud aprobada correctamente.')
   } catch (e) {
     console.error(e)
-    registrarAuditoria({
-      modulo: 'Voluntarios',
-      accion: 'Aprobó una solicitud de voluntariado',
-      tipoAccion: 'aprobar',
-      elemento: usuario.solicitudVoluntario?.nombre || usuario.nombre,
-      elementoId: usuario.id,
-      descripcion: `Falló la aprobación: ${e?.message || 'error desconocido'}.`,
-      estado: 'Fallido',
-      valoresAnteriores: { estado: estadoAnterior },
-    })
     mostrarToast('Error al aprobar la solicitud.', 'error')
   }
 }
@@ -323,30 +283,9 @@ async function ejecutarRechazar(usuario) {
   try {
     await updateVolunteerStatus(usuario.id, 'Rechazar')
     await cargarVoluntarios()
-    registrarAuditoria({
-      modulo: 'Voluntarios',
-      accion: 'Rechazó una solicitud de voluntariado',
-      tipoAccion: 'rechazar',
-      elemento: usuario.solicitudVoluntario?.nombre || usuario.nombre,
-      elementoId: usuario.id,
-      descripcion: `Solicitud de voluntariado de "${usuario.solicitudVoluntario?.nombre || usuario.nombre}" rechazada.`,
-      estado: 'Exitoso',
-      valoresAnteriores: { estado: estadoAnterior },
-      valoresNuevos: { estado: 'Rechazada' },
-    })
     mostrarToast('Solicitud rechazada.')
   } catch (e) {
     console.error(e)
-    registrarAuditoria({
-      modulo: 'Voluntarios',
-      accion: 'Rechazó una solicitud de voluntariado',
-      tipoAccion: 'rechazar',
-      elemento: usuario.solicitudVoluntario?.nombre || usuario.nombre,
-      elementoId: usuario.id,
-      descripcion: `Falló el rechazo: ${e?.message || 'error desconocido'}.`,
-      estado: 'Fallido',
-      valoresAnteriores: { estado: estadoAnterior },
-    })
     mostrarToast('Error al rechazar la solicitud.', 'error')
   }
 }
@@ -356,29 +295,8 @@ async function ejecutarInactivar(usuario) {
   try {
     await updateVolunteerStatus(usuario.id, 'Inactivar')
     await cargarVoluntarios()
-    registrarAuditoria({
-      modulo: 'Voluntarios',
-      accion: 'Inactivó un voluntario',
-      tipoAccion: 'estado',
-      elemento: usuario.solicitudVoluntario?.nombre || usuario.nombre,
-      elementoId: usuario.id,
-      descripcion: `El voluntario "${usuario.solicitudVoluntario?.nombre || usuario.nombre}" fue inactivado.`,
-      estado: 'Exitoso',
-      valoresAnteriores: { estado: estadoAnterior },
-      valoresNuevos: { estado: 'Inactivo' },
-    })
     mostrarToast('Voluntario inactivado.')
   } catch (e) {
-    registrarAuditoria({
-      modulo: 'Voluntarios',
-      accion: 'Inactivó un voluntario',
-      tipoAccion: 'estado',
-      elemento: usuario.solicitudVoluntario?.nombre || usuario.nombre,
-      elementoId: usuario.id,
-      descripcion: `Falló la inactivación: ${e?.message || 'error desconocido'}.`,
-      estado: 'Fallido',
-      valoresAnteriores: { estado: estadoAnterior },
-    })
     mostrarToast('Error al inactivar el voluntario.', 'error')
   }
 }
@@ -388,29 +306,8 @@ async function ejecutarReactivar(usuario) {
   try {
     await updateVolunteerStatus(usuario.id, 'Reactivar')
     await cargarVoluntarios()
-    registrarAuditoria({
-      modulo: 'Voluntarios',
-      accion: 'Reactivó un voluntario',
-      tipoAccion: 'estado',
-      elemento: usuario.solicitudVoluntario?.nombre || usuario.nombre,
-      elementoId: usuario.id,
-      descripcion: `El voluntario "${usuario.solicitudVoluntario?.nombre || usuario.nombre}" fue reactivado.`,
-      estado: 'Exitoso',
-      valoresAnteriores: { estado: estadoAnterior },
-      valoresNuevos: { estado: 'Aprobada' },
-    })
     mostrarToast('Voluntario reactivado correctamente.')
   } catch (e) {
-    registrarAuditoria({
-      modulo: 'Voluntarios',
-      accion: 'Reactivó un voluntario',
-      tipoAccion: 'estado',
-      elemento: usuario.solicitudVoluntario?.nombre || usuario.nombre,
-      elementoId: usuario.id,
-      descripcion: `Falló la reactivación: ${e?.message || 'error desconocido'}.`,
-      estado: 'Fallido',
-      valoresAnteriores: { estado: estadoAnterior },
-    })
     mostrarToast('Error al reactivar el voluntario.', 'error')
   }
 }
@@ -471,30 +368,10 @@ async function guardarEdicion() {
   try {
     await updateVolunteer(objetivo.id, payload)
     await cargarVoluntarios()
-    registrarAuditoria({
-      modulo: 'Voluntarios',
-      accion: 'Editó un voluntario',
-      tipoAccion: 'editar',
-      elemento: f.nombre || objetivo?.nombre,
-      elementoId: objetivo?.id,
-      descripcion: `Se actualizó la información del voluntario "${f.nombre}".`,
-      estado: 'Exitoso',
-      valoresAnteriores: { ...objetivo?.solicitudVoluntario },
-      valoresNuevos: { ...payload },
-    })
     modalEditar.value = false
     mostrarToast('Información actualizada correctamente.')
   } catch (e) {
     console.error(e)
-    registrarAuditoria({
-      modulo: 'Voluntarios',
-      accion: 'Editó un voluntario',
-      tipoAccion: 'editar',
-      elemento: f.nombre || objetivo?.nombre,
-      elementoId: objetivo?.id,
-      descripcion: `Falló la edición: ${e?.message || 'error desconocido'}.`,
-      estado: 'Fallido',
-    })
     mostrarToast('Error al guardar los cambios.', 'error')
   }
   guardandoEdicion.value = false

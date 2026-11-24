@@ -11,6 +11,15 @@ public class AnheloPetsDbContext : DbContext
     {
     }
 
+    /// <summary>
+    /// Opciones de Npgsql compartidas por la app y por `dotnet ef`: la tabla de historial
+    /// de migraciones vive en el mismo esquema que el resto (anhelopets).
+    /// </summary>
+    public static void ConfigureNpgsql(Npgsql.EntityFrameworkCore.PostgreSQL.Infrastructure.NpgsqlDbContextOptionsBuilder npgsql)
+    {
+        npgsql.MigrationsHistoryTable("__EFMigrationsHistory", "anhelopets");
+    }
+
     public DbSet<User> Users { get; set; }
     
     public DbSet<UserProfile> UserProfiles { get; set; }
@@ -41,11 +50,23 @@ public class AnheloPetsDbContext : DbContext
 
     public DbSet<AnimalFosterPlacement> AnimalFosterPlacements { get; set; }
 
+    public DbSet<AuditLog> AuditLogs { get; set; }
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
 
         modelBuilder.HasDefaultSchema("anhelopets");
+
+        modelBuilder.Entity<AuditLog>(entity =>
+        {
+            entity.Property(a => a.AuditLogId).UseIdentityAlwaysColumn();
+            entity.Property(a => a.OccurredAt).HasDefaultValueSql("now()");
+            entity.Property(a => a.Success).HasDefaultValue(true);
+            entity.HasIndex(a => a.OccurredAt).IsDescending().HasDatabaseName("ix_audit_logs_occurred_at");
+            entity.HasIndex(a => a.Module).HasDatabaseName("ix_audit_logs_module");
+            entity.HasIndex(a => a.UserId).HasDatabaseName("ix_audit_logs_user_id");
+        });
 
         modelBuilder.Entity<User>(entity =>
         {

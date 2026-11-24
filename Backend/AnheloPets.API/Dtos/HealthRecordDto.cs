@@ -25,6 +25,9 @@ public class AnimalMedicalRecordDto
     /// <summary>Nombre del veterinario, solo lectura (vive en user_profiles).</summary>
     public string? VeterinarianName { get; set; }
 
+    /// <summary>Solo lectura.</summary>
+    public DateTime? CreatedAt { get; set; }
+
     public string? CreatedBy { get; set; }
     public string? ModifiedBy { get; set; }
 }

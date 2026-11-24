@@ -1,3 +1,4 @@
+using AnheloPets.API.Models;
 using System.Security.Cryptography;
 using AnheloPets.API.Data;
 using AnheloPets.API.DTOs;
@@ -22,14 +23,16 @@ public class UserService : IUserService
     private readonly IPasswordResetService _passwordResetService;
 
     private readonly AnheloPetsDbContext _dbContext;
+    private readonly ILogger<UserService> _logger;
 
-    public UserService(AnheloPetsDbContext dbContext, AuthRepository authRepository, IJwtService jwtService, ISupabaseStorageService storageService, IPasswordResetService passwordResetService)
+    public UserService(AnheloPetsDbContext dbContext, AuthRepository authRepository, IJwtService jwtService, ISupabaseStorageService storageService, IPasswordResetService passwordResetService, ILogger<UserService> logger)
     {
         _dbContext = dbContext;
         _authRepository = authRepository;
         _jwtService = jwtService;
         _storageService = storageService;
         _passwordResetService = passwordResetService;
+        _logger = logger;
     }
 
     public async Task<AuthResponseDto> Register(RegisterUserDto request)
@@ -56,11 +59,13 @@ public class UserService : IUserService
         }
         catch (NotFoundException)
         {
+            await AuditLogin(null, request.Email, null, false, "Correo no registrado.");
             throw new UnauthorizedException("Correo o contraseña incorrectos");
         }
 
         if (!VerifyPassword(request.Password, authUser.Password))
         {
+            await AuditLogin(authUser.UserId, authUser.Username, null, false, "Contraseña incorrecta.");
             throw new UnauthorizedException("Correo o contraseña incorrectos");
         }
 
@@ -71,12 +76,35 @@ public class UserService : IUserService
             .FirstOrDefaultAsync();
         if (!isActive)
         {
+            await AuditLogin(authUser.UserId, authUser.Username, null, false, "Cuenta desactivada.");
             throw new UnauthorizedException("Tu cuenta está desactivada. Contacta a la fundación.", "ACCOUNT_DISABLED");
         }
 
         var enriched = await GetAuthUser(authUser.Email) ?? authUser;
 
+        await AuditLogin(enriched.UserId, enriched.Username,
+            string.Join(", ", enriched.Roles.Where(r => !string.IsNullOrWhiteSpace(r))), true, "Inicio de sesión correcto.");
+
         return BuildAuthResponse(enriched);
+    }
+
+    private Task AuditLogin(string? userId, string username, string? roles, bool success, string description)
+    {
+        var log = new AuditLog
+        {
+            UserId = userId,
+            Username = string.IsNullOrWhiteSpace(username) ? "desconocido" : username.Trim()[..Math.Min(username.Trim().Length, 100)],
+            UserRoles = string.IsNullOrWhiteSpace(roles) ? null : roles,
+            Module = "Autenticación",
+            ActionType = "login",
+            Action = success ? "Inicio de sesión" : "Intento de inicio de sesión fallido",
+            Entity = "users",
+            EntityId = userId,
+            EntityLabel = username,
+            Description = description,
+            Success = success,
+        };
+        return AuditSaveChangesInterceptor.TrySaveAsync(_dbContext, [log], _logger);
     }
 
     public async Task<AuthResponseDto?> GetCurrentUser(string username)
@@ -146,6 +174,38 @@ public class UserService : IUserService
 
         profile.PhotoUrl = publicUrl;
         profile.ModifiedAt = DateTime.UtcNow;
+        await _dbContext.SaveChangesAsync();
+
+        return await GetCurrentUser(user.Username);
+    }
+
+    public async Task<AuthResponseDto?> UpdateProfile(string userId, UpdateMyProfileDto dto)
+    {
+        var firstName = dto.FirstName?.Trim() ?? string.Empty;
+        var lastName = dto.LastName?.Trim() ?? string.Empty;
+        var phone = dto.PhonePrimary?.Trim() ?? string.Empty;
+
+        if (firstName.Length == 0)
+            throw new BadRequestException("El nombre es obligatorio.");
+        if (firstName.Length > 100 || lastName.Length > 100)
+            throw new BadRequestException("El nombre y el apellido no pueden superar 100 caracteres.");
+        if (phone.Length == 0 || phone.Length > 30)
+            throw new BadRequestException("El teléfono es obligatorio (máximo 30 caracteres).");
+
+        var user = await _dbContext.Users.FindAsync(userId);
+        var profile = await _dbContext.UserProfiles.FirstOrDefaultAsync(p => p.UserId == userId);
+        var contact = await _dbContext.UserContacts.FirstOrDefaultAsync(c => c.UserId == userId);
+        if (user == null || profile == null || contact == null) return null;
+
+        profile.FirstName = firstName;
+        profile.LastName = lastName;
+        profile.ModifiedAt = DateTime.UtcNow;
+        profile.ModifiedBy = user.Username;
+
+        contact.PhonePrimary = phone;
+        contact.ModifiedAt = DateTime.UtcNow;
+        contact.ModifiedBy = user.Username;
+
         await _dbContext.SaveChangesAsync();
 
         return await GetCurrentUser(user.Username);

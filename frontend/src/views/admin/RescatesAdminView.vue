@@ -2,7 +2,6 @@
 import { ref, computed, watch, onMounted } from 'vue'
 import { ubicacionesCR } from '../../data/ubicaciones'
 import { usePetsStore } from '../../stores/usePetsStore'
-import { registrarAuditoria } from '../../composables/useAuditLog'
 import { getRescues, createRescue, updateRescue, closeRescue } from '../../services/rescueServices'
 import { getVolunteers, createApprovedVolunteer } from '../../services/volunteerServices'
 import { getFosterHomes, createFosterHome } from '../../services/fosterHomeServices'
@@ -572,11 +571,6 @@ async function guardarRescate() {
         })
       }
 
-      registrarAuditoria({
-        modulo: 'Rescates', accion: 'Editó un rescate', tipoAccion: 'editar',
-        elemento: formData.value.mascota, elementoId: orig.id,
-        descripcion: `Se actualizó el registro del rescate de "${formData.value.mascota}".`,
-      })
 
       await cargarRescates()
       if (fotoFallo) {
@@ -638,11 +632,6 @@ async function guardarRescate() {
   try {
     const { data: creado } = await createRescue(payload)
 
-    registrarAuditoria({
-      modulo: 'Rescates', accion: 'Registró un nuevo rescate', tipoAccion: 'crear',
-      elemento: formData.value.mascota, elementoId: creado?.rescateId ?? null,
-      descripcion: `Se registró el rescate de "${formData.value.mascota}" en ${ubicacionTexto(formData.value)}.`,
-    })
 
     await cargarRescates()
     await petsStore.fetchPets({ status: 'Todos' })
@@ -680,11 +669,6 @@ async function confirmClose() {
   try {
     await closeRescue(closeTarget.value.id)
 
-    registrarAuditoria({
-      modulo: 'Rescates', accion: 'Cerró un rescate', tipoAccion: 'estado',
-      elemento: closeTarget.value.mascota, elementoId: closeTarget.value.id,
-      descripcion: `El rescate de "${closeTarget.value.mascota}" pasó a Cerrado.`,
-    })
 
     await cargarRescates()
     showCloseModal.value = false

@@ -1,7 +1,6 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { usePetsStore } from '../../stores/usePetsStore'
-import { registrarAuditoria } from '../../composables/useAuditLog'
 import {
   getAdoptionRequests,
   updateAdoptionRequestStatus,
@@ -121,21 +120,8 @@ async function procesoSolicitud(id) {
     await updateAdoptionRequestStatus(id, 'Proceso')
     s.estado = 'En proceso'
     sincronizarMascota(s, 'En proceso')
-    registrarAuditoria({
-      modulo: 'Adopciones', accion: 'Puso en proceso una solicitud de adopción', tipoAccion: 'estado',
-      elemento: s.mascota, elementoId: s.id,
-      descripcion: `Solicitud de ${s.solicitante} para "${s.mascota}" pasó de "${estadoAnterior}" a "En proceso".`,
-      valoresAnteriores: { estado: estadoAnterior },
-      valoresNuevos: { estado: 'En proceso' },
-    })
   } catch (e) {
     console.error('No se pudo poner en proceso la solicitud:', e)
-    registrarAuditoria({
-      modulo: 'Adopciones', accion: 'Puso en proceso una solicitud de adopción', tipoAccion: 'estado',
-      elemento: s.mascota, elementoId: s.id,
-      descripcion: `Falló el intento de pasar a "En proceso" la solicitud de ${s.solicitante} para "${s.mascota}".`,
-      estado: 'Fallido',
-    })
   }
   accionEnCurso.value = null
 }
@@ -149,21 +135,8 @@ async function aprobarSolicitud(id) {
     await updateAdoptionRequestStatus(id, 'Aprobar')
     s.estado = 'Aprobada'
     sincronizarMascota(s, 'Adoptada')
-    registrarAuditoria({
-      modulo: 'Adopciones', accion: 'Aprobó una solicitud de adopción', tipoAccion: 'aprobar',
-      elemento: s.mascota, elementoId: s.id,
-      descripcion: `Se aprobó la adopción de "${s.mascota}" para ${s.solicitante}.`,
-      valoresAnteriores: { estado: estadoAnterior },
-      valoresNuevos: { estado: 'Aprobada' },
-    })
   } catch (e) {
     console.error('No se pudo aprobar la solicitud:', e)
-    registrarAuditoria({
-      modulo: 'Adopciones', accion: 'Aprobó una solicitud de adopción', tipoAccion: 'aprobar',
-      elemento: s.mascota, elementoId: s.id,
-      descripcion: `Falló el intento de aprobar la adopción de "${s.mascota}" para ${s.solicitante}.`,
-      estado: 'Fallido',
-    })
   }
   accionEnCurso.value = null
 }
@@ -177,21 +150,8 @@ async function rechazarSolicitud(id) {
     await updateAdoptionRequestStatus(id, 'Rechazar')
     s.estado = 'Rechazada'
     sincronizarMascota(s, 'Disponible')
-    registrarAuditoria({
-      modulo: 'Adopciones', accion: 'Rechazó una solicitud de adopción', tipoAccion: 'rechazar',
-      elemento: s.mascota, elementoId: s.id,
-      descripcion: `Se rechazó la solicitud de ${s.solicitante} para "${s.mascota}".`,
-      valoresAnteriores: { estado: estadoAnterior },
-      valoresNuevos: { estado: 'Rechazada' },
-    })
   } catch (e) {
     console.error('No se pudo rechazar la solicitud:', e)
-    registrarAuditoria({
-      modulo: 'Adopciones', accion: 'Rechazó una solicitud de adopción', tipoAccion: 'rechazar',
-      elemento: s.mascota, elementoId: s.id,
-      descripcion: `Falló el intento de rechazar la solicitud de ${s.solicitante} para "${s.mascota}".`,
-      estado: 'Fallido',
-    })
   }
   accionEnCurso.value = null
 }

@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { login as apiLogin, logout as apiLogout, getCurrentUser, uploadProfilePhoto, deleteProfilePhoto } from '../services/authServices'
 import { isLoggedIn } from '../utils/tokenStorage'
+import { updateMyProfile } from '../services/meServices'
 
 export const useAuthStore = defineStore('auth', () => {
   const user = ref(null)
@@ -41,6 +42,12 @@ export const useAuthStore = defineStore('auth', () => {
     return data
   }
 
+  async function updateProfile(profile) {
+    const data = await updateMyProfile(profile)
+    user.value = data
+    return data
+  }
+
   async function removePhoto() {
     const data = await deleteProfilePhoto()
     user.value = data
@@ -50,5 +57,5 @@ export const useAuthStore = defineStore('auth', () => {
   const isAdmin = computed(() => user.value?.roles?.includes('Admin') ?? false)
   const isVolunteer = computed(() => user.value?.roles?.includes('Voluntario') ?? false)
 
-  return { user, isReady, init, login, logout, updatePhoto, removePhoto, isAdmin, isVolunteer }
+  return { user, isReady, init, login, logout, updatePhoto, removePhoto, updateProfile, isAdmin, isVolunteer }
 })

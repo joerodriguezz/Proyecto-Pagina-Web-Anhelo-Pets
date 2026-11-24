@@ -81,6 +81,50 @@ public class AnimalMedicalRecordRepository
         return (await GetById(entity.AnimalMedicalRecordId))!;
     }
 
+    /// <summary>
+    /// Guarda varios expedientes (historial + vacuna + tratamiento de una misma visita)
+    /// en una sola transacción: o se guardan todos o ninguno. Antes el frontend hacía
+    /// 3 POST en paralelo y si uno fallaba quedaban registros a medias que, al reintentar,
+    /// se duplicaban.
+    /// </summary>
+    public async Task<List<AnimalMedicalRecordDto>> CreateMany(List<AnimalMedicalRecordDto> dtos)
+    {
+        var entities = dtos.Select(dto => new AnimalMedicalRecord
+        {
+            AnimalId = dto.AnimalId,
+            VeterinarianId = dto.VeterinarianId,
+            Diagnosis = dto.Diagnosis,
+            Treatment = dto.Treatment,
+            Notes = dto.Notes,
+            VisitDate = dto.VisitDate,
+            CreatedAt = DateTime.UtcNow,
+            CreatedBy = string.IsNullOrWhiteSpace(dto.CreatedBy) ? "api" : dto.CreatedBy,
+        }).ToList();
+
+        _context.AnimalMedicalRecords.AddRange(entities);
+
+        try
+        {
+            // Un solo SaveChanges = una sola transacción implícita.
+            await _context.SaveChangesAsync();
+        }
+        catch (DbUpdateException e)
+        {
+            throw new ApiException(
+                "No se pudo guardar el expediente: la mascota o el veterinario indicados no existen.",
+                e,
+                400);
+        }
+
+        var ids = entities.Select(x => x.AnimalMedicalRecordId).ToList();
+        var created = await _context.AnimalMedicalRecords
+            .Where(r => ids.Contains(r.AnimalMedicalRecordId))
+            .Select(r => MapToDto(r))
+            .ToListAsync();
+
+        return await WithVeterinarianNames(created);
+    }
+
     public async Task<bool> Delete(long id)
     {
         var entity = await _context.AnimalMedicalRecords.FindAsync(id);
@@ -127,5 +171,6 @@ public class AnimalMedicalRecordRepository
         Treatment = r.Treatment,
         Notes = r.Notes,
         VisitDate = r.VisitDate,
+        CreatedAt = r.CreatedAt,
     };
 }

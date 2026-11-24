@@ -3,6 +3,8 @@ import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/useAuthStore'
 import { requestPasswordResetCode, verifyPasswordResetCode, resetPasswordByEmail } from '../services/authServices'
+import { getMyAdoptions, getMyDonations } from '../services/meServices'
+import { getMyVolunteerApplication } from '../services/volunteerServices'
 
 const router = useRouter()
 const authStore = useAuthStore()
@@ -53,9 +55,13 @@ const iniciales = computed(() => {
 
 const rol       = computed(() => usuario.value?.rol || 'Usuario')
 const esAdmin   = computed(() => rol.value === 'Admin')
-const solicitud = computed(() => usuario.value?.solicitudVoluntario || null)
-const esVol     = computed(() => rol.value === 'Voluntario' && solicitud.value)
-const volActivo = computed(() => solicitud.value?.estado === 'Aprobada')
+// Detalle de la solicitud desde /api/volunteers/me; mientras carga, el estado básico de la sesión.
+const solicitudApi = ref(null)
+const solicitud = computed(() => solicitudApi.value || usuario.value?.solicitudVoluntario || null)
+// Basta con tener una solicitud: antes además exigía el rol "Voluntario", que no siempre
+// se asigna al aprobar, y los voluntarios aprobados veían "no perteneces al programa".
+const esVol     = computed(() => !!solicitud.value)
+const volActivo = computed(() => !!authStore.user?.volunteerActive)
 
 const estadoLabel = computed(() => {
   if (esAdmin.value) return 'Administrador'
@@ -113,49 +119,76 @@ function irAdmin() {
 /* ─── Navegación de pestañas ──────────────────── */
 function setTab(tab) { activeTab.value = tab }
 
-/* ─── DATOS: Adopciones ───────────────────────── */
-const adopciones = computed(() => {
-  if (!usuario.value) return []
-  try {
-    const todas = JSON.parse(localStorage.getItem('anhelo_adopciones') || '[]')
-    return todas.filter(a =>
-      a.usuarioId === usuario.value.id ||
-      a.correoUsuario === usuario.value.correo
-    )
-  } catch { return [] }
-})
+/* ─── DATOS del usuario (API, filtrados por el token) ───
+   Se cargan cada vez que se abre el panel, así reflejan cambios recientes. */
+const adopciones      = ref([])
+const donaciones      = ref([])
+const cargandoDatos   = ref(false)
 
-/* ─── DATOS: Donaciones ───────────────────────── */
-const donaciones = computed(() => {
-  if (!usuario.value) return []
-  try {
-    const todas = JSON.parse(localStorage.getItem('anhelo_donaciones') || '[]')
-    return todas.filter(d =>
-      d.usuarioId === usuario.value.id ||
-      d.correo === usuario.value.correo
-    )
-  } catch { return [] }
-})
+function simboloMoneda(moneda) {
+  return moneda === 'USD' ? '$' : '₡'
+}
 
-const totalDonado = computed(() =>
-  donaciones.value.reduce((s, d) => s + (parseFloat(d.monto) || 0), 0)
-)
+async function cargarDatosUsuario() {
+  if (!usuario.value) return
+  cargandoDatos.value = true
 
-/* ─── DATOS: Voluntariado ─────────────────────── */
-const actividadesVol = computed(() => {
-  if (!usuario.value) return []
-  try {
-    const todas = JSON.parse(localStorage.getItem('anhelo_actividades_voluntario') || '[]')
-    return todas.filter(a =>
-      a.usuarioId === usuario.value.id ||
-      a.correo === usuario.value.correo
-    )
-  } catch { return [] }
-})
+  const [adop, don, vol] = await Promise.allSettled([
+    getMyAdoptions(),
+    getMyDonations(),
+    getMyVolunteerApplication(),
+  ])
+
+  adopciones.value = adop.status === 'fulfilled'
+    ? (adop.value.data || []).map(a => ({
+        id: a.adoptionRequestId,
+        nombreMascota: a.petName,
+        fecha: a.createdAt,
+        estado: a.validationStatus,
+      }))
+    : []
+
+  donaciones.value = don.status === 'fulfilled'
+    ? (don.value.data || []).map(d => ({
+        id: d.donationId,
+        moneda: simboloMoneda(d.currency),
+        codigoMoneda: d.currency || 'CRC',
+        monto: d.amount,
+        metodo: d.method,
+        fecha: d.donatedAt,
+        descripcion: d.message || '',
+        estado: d.validationStatus,
+      }))
+    : []
+
+  const v = vol.status === 'fulfilled' ? vol.value.data : null
+  solicitudApi.value = v
+    ? {
+        tipo: v.volunteerType,
+        fecha: v.createdAt,
+        estado: v.active ? 'Activo' : v.validationStatus,
+      }
+    : null
+
+  cargandoDatos.value = false
+}
+
+watch(isOpen, v => { if (v) cargarDatosUsuario() })
+
+// Solo cuenta lo aprobado, separado por moneda.
+function totalAprobado(codigo) {
+  return donaciones.value
+    .filter(d => d.estado === 'Aprobada' && d.codigoMoneda === codigo)
+    .reduce((s, d) => s + (parseFloat(d.monto) || 0), 0)
+}
+const totalDonado    = computed(() => totalAprobado('CRC'))
+const totalDonadoUSD = computed(() => totalAprobado('USD'))
 
 /* ─── CONFIGURACIÓN: editar perfil ───────────── */
 const editForm = ref({ nombre: '', correo: '', telefono: '' })
 const editMsg  = ref('')
+const editError = ref('')
+const guardandoPerfil = ref(false)
 
 function cargarFormEdit() {
   if (!usuario.value) return
@@ -168,14 +201,36 @@ function cargarFormEdit() {
 
 watch(isOpen, v => { if (v) cargarFormEdit() })
 
-function guardarPerfil() {
+async function guardarPerfil() {
   if (!usuario.value) return
+  editMsg.value = ''
+  editError.value = ''
 
-  // No hay endpoint de edición de perfil todavía en el backend — esto es
-  // solo una confirmación visual optimista, no persiste (se pierde al
-  // refrescar/re-loguear). Implementar un PUT real es una feature aparte.
-  editMsg.value = 'Cambios guardados correctamente.'
-  setTimeout(() => { editMsg.value = '' }, 3000)
+  // Mismo criterio que el registro: la primera palabra es el nombre y el resto el apellido.
+  const partes = editForm.value.nombre.trim().split(/\s+/).filter(Boolean)
+  if (partes.length === 0) {
+    editError.value = 'El nombre es obligatorio.'
+    return
+  }
+  if (!editForm.value.telefono.trim()) {
+    editError.value = 'El teléfono es obligatorio.'
+    return
+  }
+
+  guardandoPerfil.value = true
+  try {
+    await authStore.updateProfile({
+      firstName: partes[0],
+      lastName: partes.slice(1).join(' '),
+      phonePrimary: editForm.value.telefono.trim(),
+    })
+    editMsg.value = 'Cambios guardados correctamente.'
+    setTimeout(() => { editMsg.value = '' }, 3000)
+  } catch (err) {
+    editError.value = err?.response?.data?.message || 'No se pudieron guardar los cambios.'
+  } finally {
+    guardandoPerfil.value = false
+  }
 }
 
 /* ══════════════════════════════════════════════════
@@ -477,7 +532,8 @@ function estadoBadgeClass(estado) {
               <!-- MIS ADOPCIONES -->
               <section v-else-if="activeTab === 'adopciones'" class="content-section">
                 <h2 class="content-title">Mis adopciones</h2>
-                <div v-if="adopciones.length === 0" class="empty-state">
+                <div v-if="cargandoDatos && adopciones.length === 0" class="empty-sub-note">Cargando…</div>
+                <div v-else-if="adopciones.length === 0" class="empty-state">
                   <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#92A894" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78L12 21.23l8.84-8.84a5.5 5.5 0 0 0 0-7.78z"/></svg>
                   <p class="empty-title">Aún no tienes adopciones registradas</p>
                   <p class="empty-sub">Cuando inicies una solicitud de adopción, aparecerá aquí.</p>
@@ -501,7 +557,8 @@ function estadoBadgeClass(estado) {
               <!-- MIS DONACIONES -->
               <section v-else-if="activeTab === 'donaciones'" class="content-section">
                 <h2 class="content-title">Mis donaciones</h2>
-                <div v-if="donaciones.length === 0" class="empty-state">
+                <div v-if="cargandoDatos && donaciones.length === 0" class="empty-sub-note">Cargando…</div>
+                <div v-else-if="donaciones.length === 0" class="empty-state">
                   <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#92A894" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
                   <p class="empty-title">Aún no has realizado donaciones</p>
                   <p class="empty-sub">Tu apoyo hace la diferencia. Cada donación ayuda a más animales.</p>
@@ -509,8 +566,8 @@ function estadoBadgeClass(estado) {
                 </div>
                 <template v-else>
                   <div class="summary-card">
-                    <p class="summary-label">Total donado</p>
-                    <p class="summary-value">₡{{ totalDonado.toLocaleString('es-CR') }}</p>
+                    <p class="summary-label">Total donado (aprobado)</p>
+                    <p class="summary-value">₡{{ totalDonado.toLocaleString('es-CR') }}<template v-if="totalDonadoUSD"> · ${{ totalDonadoUSD.toLocaleString('es-CR') }}</template></p>
                     <p class="summary-sub">{{ donaciones.length }} donación{{ donaciones.length !== 1 ? 'es' : '' }}</p>
                   </div>
                   <div class="list-wrap">
@@ -526,7 +583,7 @@ function estadoBadgeClass(estado) {
                         <p class="list-card-sub">{{ formatFecha(d.fecha || d.createdAt) }}</p>
                         <p v-if="d.descripcion || d.categoria" class="list-card-obs">{{ d.descripcion || d.categoria }}</p>
                       </div>
-                      <span :class="estadoBadgeClass(d.estado)" class="badge">{{ d.estado || 'Completada' }}</span>
+                      <span :class="estadoBadgeClass(d.estado)" class="badge">{{ d.estado || 'Pendiente' }}</span>
                     </div>
                   </div>
                 </template>
@@ -558,24 +615,6 @@ function estadoBadgeClass(estado) {
                     <div class="info-field"><label>Fecha de ingreso</label><span>{{ formatFecha(solicitud?.fecha || solicitud?.fechaSolicitud) }}</span></div>
                     <div v-if="solicitud?.observaciones" class="info-field" style="grid-column:1/-1;"><label>Observaciones</label><span>{{ solicitud.observaciones }}</span></div>
                   </div>
-                  <div v-if="actividadesVol.length > 0" style="margin-top:20px;">
-                    <p class="section-sub-title">Actividades recientes</p>
-                    <div class="list-wrap">
-                      <div v-for="a in actividadesVol" :key="a.id || a.fecha" class="list-card">
-                        <div class="list-card-icon">
-                          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#3A473C" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-                        </div>
-                        <div class="list-card-info">
-                          <p class="list-card-title">{{ a.actividad || a.descripcion || 'Actividad' }}</p>
-                          <p class="list-card-sub">{{ formatFecha(a.fecha) }}</p>
-                        </div>
-                        <span v-if="a.estado" :class="estadoBadgeClass(a.estado)" class="badge">{{ a.estado }}</span>
-                      </div>
-                    </div>
-                  </div>
-                  <div v-else style="margin-top:20px;" class="empty-sub-note">
-                    Aún no tienes actividades de voluntariado registradas.
-                  </div>
                 </template>
               </section>
 
@@ -596,7 +635,7 @@ function estadoBadgeClass(estado) {
                     </div>
                     <div class="config-field">
                       <label>Correo electrónico</label>
-                      <input v-model="editForm.correo" type="email" placeholder="Tu correo" />
+                      <input v-model="editForm.correo" type="email" placeholder="Tu correo" readonly disabled title="El correo es tu usuario de inicio de sesión y no se puede cambiar aquí." />
                     </div>
                     <div class="config-field">
                       <label>Teléfono</label>
@@ -604,7 +643,10 @@ function estadoBadgeClass(estado) {
                     </div>
                   </div>
                   <div v-if="editMsg" class="msg-success">{{ editMsg }}</div>
-                  <button class="btn-primary" @click="guardarPerfil">Guardar cambios</button>
+                  <div v-if="editError" class="msg-error">{{ editError }}</div>
+                  <button class="btn-primary" :disabled="guardandoPerfil" @click="guardarPerfil">
+                    {{ guardandoPerfil ? 'Guardando…' : 'Guardar cambios' }}
+                  </button>
                 </div>
 
                 <!-- Cambiar foto -->
