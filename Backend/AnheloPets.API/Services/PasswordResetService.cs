@@ -36,21 +36,18 @@ public class PasswordResetService : IPasswordResetService
 
     private readonly AnheloPetsDbContext _context;
     private readonly IMemoryCache _cache;
-    private readonly IHttpClientFactory _httpClientFactory;
-    private readonly IConfiguration _configuration;
+    private readonly IEmailJsSender _emailJsSender;
     private readonly ILogger<PasswordResetService> _logger;
 
     public PasswordResetService(
         AnheloPetsDbContext context,
         IMemoryCache cache,
-        IHttpClientFactory httpClientFactory,
-        IConfiguration configuration,
+        IEmailJsSender emailJsSender,
         ILogger<PasswordResetService> logger)
     {
         _context = context;
         _cache = cache;
-        _httpClientFactory = httpClientFactory;
-        _configuration = configuration;
+        _emailJsSender = emailJsSender;
         _logger = logger;
     }
 
@@ -95,7 +92,12 @@ public class PasswordResetService : IPasswordResetService
 
         var code = RandomNumberGenerator.GetInt32(100000, 1000000).ToString();
 
-        await SendEmail(row.Email, string.IsNullOrWhiteSpace(row.FirstName) ? row.Email : row.FirstName, code);
+        await _emailJsSender.SendTemplateAsync("EmailJs:ResetTemplateId", new Dictionary<string, string>
+        {
+            ["user_name"] = string.IsNullOrWhiteSpace(row.FirstName) ? row.Email : row.FirstName,
+            ["reset_code"] = code,
+            ["to_email"] = row.Email,
+        });
 
         _cache.Set(Key(normalized), new ResetEntry
         {
@@ -134,45 +136,4 @@ public class PasswordResetService : IPasswordResetService
     }
 
     private static byte[] Hash(string code) => SHA256.HashData(Encoding.UTF8.GetBytes(code));
-
-    /// <summary>
-    /// Envía el correo con la API REST de EmailJS (mismo servicio y plantilla que usaba el
-    /// frontend). Requiere en EmailJS: Account → Security → "Allow EmailJS API for
-    /// non-browser applications". Si la cuenta usa clave privada, se configura en
-    /// EmailJs__PrivateKey.
-    /// </summary>
-    private async Task SendEmail(string toEmail, string userName, string code)
-    {
-        var serviceId = _configuration["EmailJs:ServiceId"];
-        var templateId = _configuration["EmailJs:ResetTemplateId"];
-        var publicKey = _configuration["EmailJs:PublicKey"];
-        var privateKey = _configuration["EmailJs:PrivateKey"];
-
-        if (string.IsNullOrWhiteSpace(serviceId) || string.IsNullOrWhiteSpace(templateId) || string.IsNullOrWhiteSpace(publicKey))
-            throw new InvalidOperationException("EmailJs:ServiceId / ResetTemplateId / PublicKey no configurados.");
-
-        var payload = new Dictionary<string, object?>
-        {
-            ["service_id"] = serviceId,
-            ["template_id"] = templateId,
-            ["user_id"] = publicKey,
-            ["template_params"] = new Dictionary<string, string>
-            {
-                ["user_name"] = userName,
-                ["reset_code"] = code,
-                ["to_email"] = toEmail,
-            },
-        };
-        if (!string.IsNullOrWhiteSpace(privateKey)) payload["accessToken"] = privateKey;
-
-        var client = _httpClientFactory.CreateClient("EmailJs");
-        var response = await client.PostAsJsonAsync("https://api.emailjs.com/api/v1.0/email/send", payload);
-
-        if (!response.IsSuccessStatusCode)
-        {
-            var body = await response.Content.ReadAsStringAsync();
-            _logger.LogError("EmailJS respondió {Status}: {Body}", (int)response.StatusCode, body);
-            throw new ApiException("No se pudo enviar el correo. Intenta de nuevo más tarde.", 502, "EMAIL_SEND_FAILED");
-        }
-    }
 }

@@ -28,6 +28,9 @@ public class AnimalMedicalRecord
     [Column("notes")]
     public string? Notes { get; set; }
 
+    [Column("record_type")]
+    public string? RecordType { get; set; }
+
     [Column("visit_date")]
     public DateOnly VisitDate { get; set; }
 

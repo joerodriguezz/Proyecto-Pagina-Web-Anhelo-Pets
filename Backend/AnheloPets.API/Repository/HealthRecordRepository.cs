@@ -58,6 +58,7 @@ public class AnimalMedicalRecordRepository
             Diagnosis = dto.Diagnosis,
             Treatment = dto.Treatment,
             Notes = dto.Notes,
+            RecordType = dto.RecordType,
             VisitDate = dto.VisitDate,
             CreatedAt = DateTime.UtcNow,
             CreatedBy = string.IsNullOrWhiteSpace(dto.CreatedBy) ? "api" : dto.CreatedBy,
@@ -96,6 +97,7 @@ public class AnimalMedicalRecordRepository
             Diagnosis = dto.Diagnosis,
             Treatment = dto.Treatment,
             Notes = dto.Notes,
+            RecordType = dto.RecordType,
             VisitDate = dto.VisitDate,
             CreatedAt = DateTime.UtcNow,
             CreatedBy = string.IsNullOrWhiteSpace(dto.CreatedBy) ? "api" : dto.CreatedBy,
@@ -170,6 +172,7 @@ public class AnimalMedicalRecordRepository
         Diagnosis = r.Diagnosis,
         Treatment = r.Treatment,
         Notes = r.Notes,
+        RecordType = r.RecordType,
         VisitDate = r.VisitDate,
         CreatedAt = r.CreatedAt,
     };

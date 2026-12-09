@@ -321,6 +321,10 @@ namespace AnheloPets.API.Data.Migrations
                         .HasColumnType("text")
                         .HasColumnName("notes");
 
+                    b.Property<string>("RecordType")
+                        .HasColumnType("text")
+                        .HasColumnName("record_type");
+
                     b.Property<string>("Treatment")
                         .IsRequired()
                         .HasColumnType("text")

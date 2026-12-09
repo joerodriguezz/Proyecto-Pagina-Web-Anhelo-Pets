@@ -51,6 +51,7 @@ public class AuthResponseDto
     public string? PhotoUrl { get; set; }
     public string? NationalId { get; set; }
     public string? PhonePrimary { get; set; }
+    public DateTime? CreatedAt { get; set; }
 }
 
 public class ResetPasswordDto
@@ -92,4 +93,5 @@ public class AuthUserDto
     public string? PhotoUrl { get; set; }
     public string? NationalId { get; set; }
     public string? PhonePrimary { get; set; }
+    public DateTime? CreatedAt { get; set; }
 }

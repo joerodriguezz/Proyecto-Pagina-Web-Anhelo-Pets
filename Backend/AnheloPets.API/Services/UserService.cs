@@ -240,7 +240,8 @@ public class UserService : IUserService
             VolunteerValidationStatus = user.VolunteerValidationStatus,
             PhotoUrl = user.PhotoUrl,
             NationalId = user.NationalId,
-            PhonePrimary = user.PhonePrimary
+            PhonePrimary = user.PhonePrimary,
+            CreatedAt = user.CreatedAt
         };
     }
 
@@ -284,7 +285,8 @@ public class UserService : IUserService
             Roles = roles,
             PhotoUrl = row.up.PhotoUrl,
             NationalId = row.up.NationalityId,
-            PhonePrimary = row.uc.PhonePrimary
+            PhonePrimary = row.uc.PhonePrimary,
+            CreatedAt = row.u.CreatedAt
         };
     }
 }

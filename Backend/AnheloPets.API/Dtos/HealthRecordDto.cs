@@ -19,6 +19,7 @@ public class AnimalMedicalRecordDto
     public string Treatment { get; set; } = string.Empty;
 
     public string? Notes { get; set; }
+    public string? RecordType { get; set; }
 
     public DateOnly VisitDate { get; set; }
 
