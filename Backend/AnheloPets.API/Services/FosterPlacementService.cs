@@ -33,10 +33,26 @@ public class FosterPlacementService : IFosterPlacementService
         if (string.IsNullOrWhiteSpace(dto.FosterHomeId))
             throw new ApiException("La casa cuna es obligatoria.", 400);
 
+        ValidateDates(dto);
+
         return await _repository.Create(dto);
     }
 
-    public async Task<FosterPlacementDto?> Update(long id, FosterPlacementDto dto) => await _repository.Update(id, dto);
+    public async Task<FosterPlacementDto?> Update(long id, FosterPlacementDto dto)
+    {
+        if (string.IsNullOrWhiteSpace(dto.FosterHomeId))
+            throw new ApiException("La casa cuna es obligatoria.", 400);
+
+        ValidateDates(dto);
+
+        return await _repository.Update(id, dto);
+    }
+
+    private static void ValidateDates(FosterPlacementDto dto)
+    {
+        if (dto.EndDate.HasValue && dto.StartDate != default && dto.EndDate.Value < dto.StartDate)
+            throw new ApiException("La fecha de fin no puede ser anterior a la fecha de inicio.", 400);
+    }
 
     public async Task<bool> Delete(long id) => await _repository.Delete(id);
 }

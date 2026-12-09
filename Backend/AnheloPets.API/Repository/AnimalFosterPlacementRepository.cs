@@ -1,5 +1,6 @@
 using AnheloPets.API.Data;
 using AnheloPets.API.DTOs;
+using AnheloPets.API.Exceptions;
 using AnheloPets.API.Models;
 using Microsoft.EntityFrameworkCore;
 
@@ -49,7 +50,14 @@ public class AnimalFosterPlacementRepository
         };
 
         _context.AnimalFosterPlacements.Add(entity);
-        await _context.SaveChangesAsync();
+        try
+        {
+            await _context.SaveChangesAsync();
+        }
+        catch (DbUpdateException)
+        {
+            throw new BadRequestException("No se pudo guardar la asignación: verifica la mascota, casa cuna o rango de fechas.");
+        }
 
         return (await GetById(entity.AnimalFosterPlacementId))!;
     }
@@ -66,7 +74,14 @@ public class AnimalFosterPlacementRepository
         entity.ModifiedAt = DateTime.UtcNow;
         entity.ModifiedBy = string.IsNullOrWhiteSpace(dto.ModifiedBy) ? "api" : dto.ModifiedBy;
 
-        await _context.SaveChangesAsync();
+        try
+        {
+            await _context.SaveChangesAsync();
+        }
+        catch (DbUpdateException)
+        {
+            throw new BadRequestException("No se pudo actualizar la asignación: verifica la casa cuna o el rango de fechas.");
+        }
 
         return await GetById(id);
     }

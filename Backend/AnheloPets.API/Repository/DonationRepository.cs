@@ -39,13 +39,21 @@ public class DonationRepository
             .OrderByDescending(d => d.CreatedAt)
             .ToListAsync();
 
-        var dtos = new List<DonationDto>(donations.Count);
-        foreach (var donation in donations)
+        using var gate = new SemaphoreSlim(5);
+        var tasks = donations.Select(async donation =>
         {
-            dtos.Add(await ToDtoAsync(donation));
-        }
+            await gate.WaitAsync();
+            try
+            {
+                return await ToDtoAsync(donation);
+            }
+            finally
+            {
+                gate.Release();
+            }
+        });
 
-        return dtos;
+        return await Task.WhenAll(tasks);
     }
 
     public async Task<DonationDto?> GetByIdAsync(long id)
@@ -190,6 +198,11 @@ public class DonationRepository
             signedUrl = null;
         }
 
+        var safeProof = signedUrl
+            ?? (d.ProofFile.StartsWith("http", StringComparison.OrdinalIgnoreCase) || d.ProofFile.StartsWith("data:", StringComparison.OrdinalIgnoreCase)
+                ? d.ProofFile
+                : string.Empty);
+
         return new DonationDto
         {
             DonationId = d.DonationId,
@@ -201,7 +214,7 @@ public class DonationRepository
             Amount = d.Amount,
             DonatedAt = d.DonatedAt,
             Message = d.Message,
-            ProofFile = signedUrl ?? d.ProofFile,
+            ProofFile = safeProof,
             ValidationStatus = d.ValidationStatus,
             CreatedAt = d.CreatedAt
         };

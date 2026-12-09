@@ -109,10 +109,10 @@ public class VeterinarianRepository
 
             return (await GetById(veterinarian.VeterinarianId!))!;
         }
-        catch (DbUpdateException e)
+        catch
         {
             await transaction.RollbackAsync();
-            throw new ApiException("No se pudo crear el veterinario.", e, 400);
+            throw;
         }
     }
 

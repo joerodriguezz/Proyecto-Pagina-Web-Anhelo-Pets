@@ -188,10 +188,10 @@ public class VolunteerRepository
 
             return (await GetById(volunteer.VolunteerId!))!;
         }
-        catch (DbUpdateException e)
+        catch
         {
             await transaction.RollbackAsync();
-            throw new ApiException("No se pudo crear el voluntario.", e, 400);
+            throw;
         }
     }
 

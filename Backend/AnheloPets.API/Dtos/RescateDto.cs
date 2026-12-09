@@ -1,3 +1,5 @@
+using System.ComponentModel.DataAnnotations;
+
 namespace AnheloPets.API.DTOs;
 
 public class RescateDto
@@ -10,8 +12,10 @@ public class RescateDto
 
     public DateOnly? Fecha { get; set; }
 
+    [Required(ErrorMessage = "La ubicación es obligatoria.")]
     public string Ubicacion { get; set; } = string.Empty;
 
+    [Required(ErrorMessage = "La descripción es obligatoria.")]
     public string Descripcion { get; set; } = string.Empty;
 
     public string Status { get; set; } = "Activo";

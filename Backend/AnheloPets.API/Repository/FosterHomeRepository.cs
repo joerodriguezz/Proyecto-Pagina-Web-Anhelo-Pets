@@ -1,5 +1,6 @@
 using AnheloPets.API.Data;
 using AnheloPets.API.DTOs;
+using AnheloPets.API.Exceptions;
 using AnheloPets.API.Models;
 using Microsoft.EntityFrameworkCore;
 
@@ -44,7 +45,14 @@ public class FosterHomeRepository
         };
 
         _context.FosterHomes.Add(entity);
-        await _context.SaveChangesAsync();
+        try
+        {
+            await _context.SaveChangesAsync();
+        }
+        catch (DbUpdateException)
+        {
+            throw new BadRequestException("No se pudo guardar la casa cuna: verifica el voluntario o los datos ingresados.");
+        }
 
         return MapToDto(entity);
     }
@@ -64,7 +72,14 @@ public class FosterHomeRepository
         entity.ModifiedAt = DateTime.UtcNow;
         entity.ModifiedBy = string.IsNullOrWhiteSpace(dto.ModifiedBy) ? "api" : dto.ModifiedBy;
 
-        await _context.SaveChangesAsync();
+        try
+        {
+            await _context.SaveChangesAsync();
+        }
+        catch (DbUpdateException)
+        {
+            throw new BadRequestException("No se pudo actualizar la casa cuna: verifica el voluntario o los datos ingresados.");
+        }
 
         return MapToDto(entity);
     }
