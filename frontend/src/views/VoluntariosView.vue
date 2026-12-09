@@ -729,7 +729,7 @@ async function submitVolunteer() {
                 class="type-pill"
                 :class="{ active: volunteerType === t.value }"
               >
-                <span class="type-icon">{{ t.icon }}</span>
+                <span v-if="t.icon" class="type-icon">{{ t.icon }}</span>
                 {{ t.label }}
               </div>
             </div>
@@ -779,7 +779,7 @@ async function submitVolunteer() {
               }"
             ></i>
           </div>
-          <h3>Tu solicitud está en proceso</h3>
+          <h3>{{ solicitudActual.estado === 'Aprobada' ? '¡Tu solicitud fue aprobada!' : solicitudActual.estado === 'Rechazada' ? 'Tu solicitud fue rechazada' : 'Tu solicitud está en proceso' }}</h3>
 
           <div class="status-row">
             <span class="status-label">Tipo:</span>
@@ -959,7 +959,7 @@ async function submitVolunteer() {
               :class="{ selected: volunteerType === t.value }"
               @click="volunteerType = t.value"
             >
-              <span class="type-btn-icon">{{ t.icon }}</span>
+              <span v-if="t.icon" class="type-btn-icon">{{ t.icon }}</span>
               <span class="type-btn-label">{{ t.label }}</span>
             </button>
           </div>

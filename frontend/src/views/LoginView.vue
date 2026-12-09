@@ -507,6 +507,7 @@ async function iniciarSesion() {
           <button
             type="button"
             class="r-btn"
+            :disabled="verificandoCodigo"
             @click="verificarCodigoRecuperacion"
           >
             Verificar código

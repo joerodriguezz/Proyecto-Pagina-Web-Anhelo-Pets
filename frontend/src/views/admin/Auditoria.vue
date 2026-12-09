@@ -61,8 +61,11 @@ const TIPO_ACCION_OPTIONS = [
   { value: 'aprobar',  label: 'Aprobar' },
   { value: 'rechazar', label: 'Rechazar' },
   { value: 'estado',   label: 'Cambio de estado' },
+  { value: 'asignar',  label: 'Asignación' },
   { value: 'password', label: 'Contraseña' },
   { value: 'login',    label: 'Inicio de sesión' },
+  { value: 'sesion',   label: 'Sesión' },
+  { value: 'logout',   label: 'Cierre de sesión' },
 ]
 
 const hayFiltros = computed(() =>
@@ -307,7 +310,11 @@ function formatCampo(v) {
                     Cambios realizados
                   </h4>
                   <div class="diff-list">
-                    <div v-for="campo in Object.keys(viewTarget.valoresNuevos || {})" :key="campo" class="diff-row">
+                    <div
+                      v-for="campo in Array.from(new Set([...Object.keys(viewTarget.valoresAnteriores || {}), ...Object.keys(viewTarget.valoresNuevos || {})]))"
+                      :key="campo"
+                      class="diff-row"
+                    >
                       <span class="diff-campo">{{ campo }}</span>
                       <div class="diff-values">
                         <span class="diff-antes">{{ formatCampo(viewTarget.valoresAnteriores?.[campo]) }}</span>

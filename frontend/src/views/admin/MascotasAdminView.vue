@@ -564,10 +564,8 @@ const guardandoEstado = ref(false)
 async function confirmStatusChange() {
   if (!statusTargetPet.value) return
   guardandoEstado.value = true
-  const estadoAnterior = statusTargetPet.value.status
   try {
     await store.changeStatus(statusTargetPet.value.id, pendingStatus.value)
-    await store.fetchPets({ status: 'Todos' })
   } catch (err) {
     console.error('Error al cambiar el estado:', err)
     showToast('error', 'No se pudo cambiar el estado')
@@ -586,7 +584,6 @@ async function toggleActive(pet) {
     reactivandoId.value = pet.id
     try {
       await store.changeStatus(pet.id, 'Disponible')
-      await store.fetchPets({ status: 'Todos' })
     } catch (err) {
       console.error('Error al reactivar la mascota:', err)
       showToast('error', 'No se pudo reactivar la mascota')
@@ -607,7 +604,6 @@ async function confirmDeactivate() {
   desactivando.value = true
   try {
     await store.deactivatePet(deactivateTarget.value.id)
-    await store.fetchPets({ status: 'Todos' })
   } catch (err) {
     console.error('Error al desactivar la mascota:', err)
     showToast('error', 'No se pudo desactivar la mascota')
@@ -703,12 +699,13 @@ const expedienteTimeline = computed(() => {
       titulo:  'Rescatada',
       detalle: r.ubicacion || [r.provincia, r.canton, r.distrito].filter(Boolean).join(' · ')
     })
-    if (r.casaCuna && r.casaCuna !== 'Sin asignar') {
+    const casaCunaNombre = r.fosterHomeName || r.casaCuna
+    if (casaCunaNombre && casaCunaNombre !== 'Sin asignar') {
       eventos.push({
         fecha:   r.fechaCreacion || r.fechaRescate || '',
         icono:   '🏠',
         titulo:  'Asignada a casa cuna',
-        detalle: r.casaCuna
+        detalle: casaCunaNombre
       })
     }
   })
