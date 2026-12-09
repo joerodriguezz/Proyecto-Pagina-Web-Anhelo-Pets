@@ -14,22 +14,33 @@ public class UserService : IUserService
     private readonly IJwtService _jwtService;
     private readonly ISupabaseStorageService _storageService;
     private readonly IPasswordResetService _passwordResetService;
+    private readonly IRegistrationVerificationService _registrationVerificationService;
 
     private readonly AnheloPetsDbContext _dbContext;
     private readonly ILogger<UserService> _logger;
 
-    public UserService(AnheloPetsDbContext dbContext, AuthRepository authRepository, IJwtService jwtService, ISupabaseStorageService storageService, IPasswordResetService passwordResetService, ILogger<UserService> logger)
+    public UserService(
+        AnheloPetsDbContext dbContext,
+        AuthRepository authRepository,
+        IJwtService jwtService,
+        ISupabaseStorageService storageService,
+        IPasswordResetService passwordResetService,
+        IRegistrationVerificationService registrationVerificationService,
+        ILogger<UserService> logger)
     {
         _dbContext = dbContext;
         _authRepository = authRepository;
         _jwtService = jwtService;
         _storageService = storageService;
         _passwordResetService = passwordResetService;
+        _registrationVerificationService = registrationVerificationService;
         _logger = logger;
     }
 
     public async Task<AuthResponseDto> Register(RegisterUserDto request)
     {
+        _registrationVerificationService.ConsumeCode(request.Email, request.VerificationCode);
+
         request.Username = request.Email.Split("@")[0];
         var nameParts = request.FirstName.Trim().Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
         request.FirstName = nameParts.Length > 0 ? nameParts[0] : request.FirstName;

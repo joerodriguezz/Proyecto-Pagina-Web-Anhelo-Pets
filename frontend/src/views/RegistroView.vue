@@ -17,19 +17,11 @@ import {
   phoneCodesList
 } from '../data/paises'
 
-import { isEmailAvailable } from '../services/authServices'
+import { isEmailAvailable, requestRegistrationCode } from '../services/authServices'
 import { useAuthStore } from '../stores/useAuthStore'
 
 const router = useRouter()
 const authStore = useAuthStore()
-
-/* ─────────────────────────────
-   EMAILJS CONFIG
-───────────────────────────── */
-
-const EMAILJS_SERVICE_ID  = 'service_okmmsx7'
-const EMAILJS_TEMPLATE_ID = 'template_aztswto'
-const EMAILJS_PUBLIC_KEY  = 'fwH1f3N8oVs98GPAx'
 
 /* ─────────────────────────────
    ESTADOS DEL FORMULARIO
@@ -91,67 +83,16 @@ function hideTooltip() {}
 
 const esperandoVerificacion = ref(false)
 const codigoIngresado       = ref('')
-const codigoGenerado        = ref('')
 const errorVerificacion     = ref('')
 const enviandoCodigo        = ref(false)
 const verificandoCodigo     = ref(false)
 const reenvioDeshabilitado  = ref(false)
-
-function generarCodigoVerificacion() {
-  return String(Math.floor(100000 + Math.random() * 900000))
-}
-
-async function enviarCorreoVerificacion(codigo) {
-
-  if (!window.emailjs) {
-
-    await new Promise((resolve, reject) => {
-
-      const script = document.createElement('script')
-
-      script.src =
-        'https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js'
-
-      script.onload = resolve
-      script.onerror = reject
-
-      document.head.appendChild(script)
-
-    })
-
-    window.emailjs.init({
-      publicKey: EMAILJS_PUBLIC_KEY
-    })
-
-  }
-
-  const templateParams = {
-    user_name: nombre.value,
-    verification_code: codigo,
-    to_email: correo.value
-  }
-
-  const response = await window.emailjs.send(
-    EMAILJS_SERVICE_ID,
-    EMAILJS_TEMPLATE_ID,
-    templateParams
-  )
-
-  return response
-
-}
-
 
 async function verificarCodigo() {
   errorVerificacion.value = ''
 
   if (!codigoIngresado.value.trim()) {
     errorVerificacion.value = 'Ingresa el código de verificación que enviamos a tu correo.'
-    return
-  }
-
-  if (codigoIngresado.value.trim() !== codigoGenerado.value) {
-    errorVerificacion.value = 'El código ingresado es incorrecto. Verifica e intenta de nuevo.'
     return
   }
 
@@ -164,14 +105,14 @@ async function verificarCodigo() {
       phonePrimary: `${selectedCountryObject.value.code} ${telefono.value}`,
       nationalId: cedula.value,
       nationality: countrySearch.value,
-      password: password.value
+      password: password.value,
+      verificationCode: codigoIngresado.value.trim()
     }
     await authStore.register(user)
     success.value = true
   } catch (err) {
     console.error(err)
     success.value = false
-    // El backend responde "Ya existe una cuenta con este correo." si está repetido.
     errorVerificacion.value = err?.response?.data?.message || 'No se pudo crear el usuario'
     verificandoCodigo.value = false
     return
@@ -182,8 +123,6 @@ async function verificarCodigo() {
   setTimeout(() => {
     router.push('/')
   }, 1000)
-
-
 }
 
 async function reenviarCodigo() {
@@ -191,14 +130,11 @@ async function reenviarCodigo() {
   errorVerificacion.value    = ''
 
   try {
-    const nuevoCodigo    = generarCodigoVerificacion()
-    codigoGenerado.value = nuevoCodigo
     codigoIngresado.value = ''
-
-    await enviarCorreoVerificacion(nuevoCodigo)
+    await requestRegistrationCode(correo.value.trim(), nombre.value.trim())
   } catch (err) {
-    console.error('ERROR COMPLETO EMAILJS:', err)
-    errorVerificacion.value = 'No se pudo reenviar el código de verificación. Intenta de nuevo.'
+    console.error('Error al reenviar código:', err)
+    errorVerificacion.value = err?.response?.data?.message || 'No se pudo reenviar el código de verificación. Intenta de nuevo.'
   } finally {
     // Esperar 30 segundos antes de permitir otro reenvío
     setTimeout(() => {
@@ -341,17 +277,13 @@ async function crearCuenta() {
     return
   }
 
-  // ── Generar y enviar código ──
+  // ── Generar y enviar código desde el backend ──
   try {
-    const codigo         = generarCodigoVerificacion()
-    codigoGenerado.value = codigo
-
-    await enviarCorreoVerificacion(codigo)
-
+    await requestRegistrationCode(correo.value.trim(), nombre.value.trim())
     esperandoVerificacion.value = true
   } catch (err) {
     console.error('Error al enviar el correo de verificación:', err)
-    error.value = 'No se pudo enviar el código de verificación. Revisa tu correo e intenta de nuevo.'
+    error.value = err?.response?.data?.message || 'No se pudo enviar el código de verificación. Revisa tu correo e intenta de nuevo.'
   } finally {
     enviandoCodigo.value = false
   }

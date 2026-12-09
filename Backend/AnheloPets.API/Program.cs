@@ -45,6 +45,8 @@ builder.Services.AddScoped<IAdoptionRequestService, AdoptionRequestService>();
 builder.Services.AddScoped<IJwtService, JwtService>();
 builder.Services.AddScoped<IAnimalPhotoService, AnimalPhotoService>();
 builder.Services.AddScoped<IPasswordResetService, PasswordResetService>();
+builder.Services.AddScoped<IEmailJsSender, EmailJsSender>();
+builder.Services.AddScoped<IRegistrationVerificationService, RegistrationVerificationService>();
 builder.Services.AddMemoryCache();
 builder.Services.AddHttpClient("EmailJs", client => client.Timeout = TimeSpan.FromSeconds(15));
 

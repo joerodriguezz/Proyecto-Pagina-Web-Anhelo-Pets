@@ -36,6 +36,11 @@ public abstract class TestBase
 
     protected async Task<HttpResponseMessage> Register(string email, string password = Password, string name = "Persona Prueba", string? nationalId = null)
     {
+        var reqCode = await Anonymous().PostAsJsonAsync("/api/auth/register/request-code", new { email, firstName = name });
+        if (!reqCode.IsSuccessStatusCode) return reqCode;
+
+        var code = Factory.Emails.LastRegistrationCodeFor(email) ?? string.Empty;
+
         return await Anonymous().PostAsJsonAsync("/api/auth/register", new
         {
             email,
@@ -44,6 +49,7 @@ public abstract class TestBase
             phonePrimary = "+506 88888888",
             nationalId = nationalId ?? UniqueNationalId(),
             nationality = "Costa Rica",
+            verificationCode = code,
         });
     }
 

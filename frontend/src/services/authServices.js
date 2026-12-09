@@ -13,6 +13,10 @@ export const register = async (user) => {
     return data
 }
 
+export const requestRegistrationCode = (email, firstName) => {
+    return post('/api/auth/register/request-code', { email, firstName })
+}
+
 // Se consulta antes de enviar el código de verificación del registro.
 export const isEmailAvailable = async (email) => {
     const { data } = await post('/api/auth/email-available', { email })

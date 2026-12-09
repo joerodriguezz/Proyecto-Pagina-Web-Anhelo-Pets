@@ -13,11 +13,24 @@ public class AuthController : ControllerBase
 {
     private readonly IUserService _userService;
     private readonly IPasswordResetService _passwordResetService;
+    private readonly IRegistrationVerificationService _registrationVerificationService;
 
-    public AuthController(IUserService userService, IPasswordResetService passwordResetService)
+    public AuthController(
+        IUserService userService,
+        IPasswordResetService passwordResetService,
+        IRegistrationVerificationService registrationVerificationService)
     {
         _userService = userService;
         _passwordResetService = passwordResetService;
+        _registrationVerificationService = registrationVerificationService;
+    }
+
+    [EnableRateLimiting("auth")]
+    [HttpPost("register/request-code")]
+    public async Task<IActionResult> RequestRegistrationCode([FromBody] RegisterVerificationRequestDto request)
+    {
+        await _registrationVerificationService.RequestCode(request.Email, request.FirstName);
+        return NoContent();
     }
 
     [EnableRateLimiting("auth")]

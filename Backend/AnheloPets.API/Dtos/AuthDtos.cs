@@ -22,6 +22,18 @@ public class RegisterUserDto
     public string FirstName { get; set; } = string.Empty;
 
     public string? LastName { get; set; } = string.Empty;
+
+    [Required(ErrorMessage = "El código de verificación es obligatorio.")]
+    public string VerificationCode { get; set; } = string.Empty;
+}
+
+public class RegisterVerificationRequestDto
+{
+    [Required(ErrorMessage = "El correo es obligatorio.")]
+    [EmailAddress(ErrorMessage = "El formato del correo no es válido.")]
+    public string Email { get; set; } = string.Empty;
+
+    public string FirstName { get; set; } = string.Empty;
 }
 
 public class AuthResponseDto

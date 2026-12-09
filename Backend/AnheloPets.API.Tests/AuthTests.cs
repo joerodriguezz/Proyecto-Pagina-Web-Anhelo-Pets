@@ -11,6 +11,23 @@ public class AuthTests : TestBase
     public AuthTests(ApiFactory factory) : base(factory) { }
 
     [Fact]
+    public async Task Sin_codigo_valido_no_se_puede_registrar()
+    {
+        var email = UniqueEmail();
+        var response = await Anonymous().PostAsJsonAsync("/api/auth/register", new
+        {
+            email,
+            password = Password,
+            firstName = "Persona Prueba",
+            phonePrimary = "+506 88888888",
+            nationalId = UniqueNationalId(),
+            nationality = "Costa Rica",
+            verificationCode = "000000",
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
     public async Task Registro_y_login_funcionan()
     {
         var email = UniqueEmail();

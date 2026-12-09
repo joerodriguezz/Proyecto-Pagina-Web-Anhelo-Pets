@@ -69,8 +69,17 @@ public class FakeEmailHandler : HttpMessageHandler
     public string? LastResetCodeFor(string email) =>
         Sent.LastOrDefault(e =>
                 e.GetProperty("template_params").GetProperty("to_email").GetString()!
-                    .Equals(email, StringComparison.OrdinalIgnoreCase))
+                    .Equals(email, StringComparison.OrdinalIgnoreCase)
+                && e.GetProperty("template_params").TryGetProperty("reset_code", out _))
             .ValueKindOrDefault()?.GetProperty("template_params").GetProperty("reset_code").GetString();
+
+    /// <summary>Último código de verificación de registro enviado a ese correo.</summary>
+    public string? LastRegistrationCodeFor(string email) =>
+        Sent.LastOrDefault(e =>
+                e.GetProperty("template_params").GetProperty("to_email").GetString()!
+                    .Equals(email, StringComparison.OrdinalIgnoreCase)
+                && e.GetProperty("template_params").TryGetProperty("verification_code", out _))
+            .ValueKindOrDefault()?.GetProperty("template_params").GetProperty("verification_code").GetString();
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
     {
