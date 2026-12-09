@@ -8,11 +8,6 @@ import {
   Envelope,
   UserCheck,
   HomeHeart,
-  Heart,
-  Cat,
-  Home,
-  Building,
-  Calendar,
   ChevronDown
 } from '@boxicons/vue';
 
@@ -80,14 +75,6 @@ const steps = [
     description:
       'Tu nueva mascota llega a su hogar definitivo. Nos aseguramos de que venga vacunada, desparasitada y con su historial médico completo.',
   },
-]
-
-const stats = [
-  { value: '+125', label: 'Animales rescatados', icon: 'heart' },
-  { value: '26',   label: 'Mascotas en adopción', icon: 'cat' },
-  { value: '+115', label: 'Hogares encontrados', icon: 'home' },
-  { value: '5',    label: 'Casas cuna', icon: 'building' },
-  { value: '3 años', label: 'Trabajando para ellos', icon: 'calendar' },
 ]
 
 // ── FAQ ──

@@ -1,6 +1,5 @@
 import { ref, computed } from 'vue'
 import { getRescues, getRescue, createRescue, updateRescue, closeRescue } from '../services/rescueServices'
-import { getAnimals } from '../services/petServices'
 
 const rescates = ref([])
 const loaded = ref(false)
@@ -20,16 +19,6 @@ function mapDto(dto) {
     fechaCreacion: dto.createdAt || '',
     creadoPor:     dto.createdBy || '',
   }
-}
-
-async function ensureAnimalsCache() {
-  // lazy-load animals into a map for enriching rescue data
-  const { data } = await getAnimals()
-  const map = {}
-  for (const a of data || []) {
-    map[a.animalId] = a
-  }
-  return map
 }
 
 export function useRescuesStore() {

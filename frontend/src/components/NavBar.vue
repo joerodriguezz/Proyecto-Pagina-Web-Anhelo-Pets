@@ -23,16 +23,6 @@ const navLinks = [
   { name: 'Donar', to: '/donar' },
   { name: 'Nosotros', to: '/nosotros' },
 ]
-
-/* ─────────────────────────────
-   CERRAR SESION
-───────────────────────────── */
-
-function cerrarSesion() {
-  authStore.logout()
-  router.push('/')
-  location.reload()
-}
 </script>
 
 <template>
