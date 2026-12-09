@@ -1237,11 +1237,7 @@ const expedienteTimeline = computed(() => {
                   <span class="donor-mail">{{ p.breed }}</span>
                 </td>
                 <td><span class="type-chip">{{ p.type }}</span></td>
-                <td>
-                  <button type="button" class="estado-badge estado-badge--btn" :class="statusBadgeClass(p.status)" @click="openStatusModal(p)" title="Cambiar estado">
-                    {{ p.status }}
-                  </button>
-                </td>
+                <td><span class="estado-badge" :class="statusBadgeClass(p.status)">{{ p.status }}</span></td>
                 <td><span class="fecha-text">{{ getNombreCasaCuna(p) }}</span></td>
                 <td>
                   <!-- Botones de acción — mismo tamaño, mismo componente base (icon-only) -->
