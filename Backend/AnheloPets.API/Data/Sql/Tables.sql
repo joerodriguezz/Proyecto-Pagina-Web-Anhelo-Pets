@@ -1,7 +1,13 @@
-BEGIN;
+-- ============================================================
+-- Esquema base de AnheloPets (antes database/tables.sql).
+--
+-- Lo ejecuta la migración BaselineExistingSchema SOLO si la base está vacía
+-- (no existe anhelopets.users). En Supabase, donde las tablas ya existen,
+-- no se ejecuta nada. Cambios nuevos de esquema: con migraciones de EF Core,
+-- no editando este archivo.
+-- ============================================================
 
-CREATE SCHEMA IF NOT EXISTS ANHELOPETS;
-SET search_path TO ANHELOPETS, public;
+
 
 
 -- ============================================================
@@ -491,5 +497,3 @@ CREATE INDEX ix_adoption_requests_validation_status
 -- If enabled, remove or reconsider the plain UNIQUE constraints above.
 -- CREATE UNIQUE INDEX ux_users_username_lower ON users (lower(username));
 -- CREATE UNIQUE INDEX ux_user_contacts_email_lower ON user_contacts (lower(email));
-
-COMMIT;

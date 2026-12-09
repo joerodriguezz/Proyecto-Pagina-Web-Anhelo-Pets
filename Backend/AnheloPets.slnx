@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="AnheloPets.API.Tests/AnheloPets.API.Tests.csproj" />
+  <Project Path="AnheloPets.API/AnheloPets.API.csproj" />
+</Solution>

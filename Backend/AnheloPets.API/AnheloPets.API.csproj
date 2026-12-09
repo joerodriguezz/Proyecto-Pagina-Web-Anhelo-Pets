@@ -23,4 +23,9 @@
     <PackageReference Include="Swashbuckle.AspNetCore" Version="10.2.1" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Esquema base: lo ejecuta la migración BaselineExistingSchema en una base vacía. -->
+    <EmbeddedResource Include="Data\Sql\*.sql" LogicalName="AnheloPets.Sql.%(Filename)%(Extension)" />
+  </ItemGroup>
+
 </Project>

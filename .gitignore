@@ -61,3 +61,6 @@ Backend/AnheloPets.API/appsettings.Development.json
 graphify-out/
 
 .vercel
+
+# Resultados de pruebas
+TestResults/
