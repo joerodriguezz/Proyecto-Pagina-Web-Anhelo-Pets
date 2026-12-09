@@ -19,7 +19,10 @@ function toggle() { isOpen.value ? close() : open() }
 
 function onKey(e) { if (e.key === 'Escape') close() }
 onMounted(()       => document.addEventListener('keydown', onKey))
-onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
+onBeforeUnmount(() => {
+  document.removeEventListener('keydown', onKey)
+  document.body.style.overflow = ''
+})
 
 /* ─── Usuario ─────────────────────────────────── */
 // Adapta el AuthResponseDto plano de /api/auth/me a la forma que ya espera
@@ -712,7 +715,7 @@ function estadoBadgeClass(estado) {
                     </div>
                     <div v-if="pwMsg" :class="pwMsg.includes('enviado') || pwMsg.includes('reenviado') ? 'msg-success' : 'msg-error'">{{ pwMsg }}</div>
                     <div class="pw-actions">
-                      <button class="btn-primary" @click="verificarCodigo">Verificar código</button>
+                      <button class="btn-primary" :disabled="pwLoading" @click="verificarCodigo">Verificar código</button>
                       <button class="btn-ghost" @click="resetPw">Cancelar</button>
                     </div>
                     <div style="margin-top:12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
@@ -733,7 +736,7 @@ function estadoBadgeClass(estado) {
                     <p class="config-desc">Crea una nueva contraseña para <strong>{{ pwCorreo }}</strong>.</p>
                     <div class="config-field">
                       <label>Nueva contraseña</label>
-                      <input v-model="pwNueva" type="password" placeholder="Mínimo 6 caracteres" />
+                      <input v-model="pwNueva" type="password" placeholder="Mínimo 8 caracteres" />
                     </div>
                     <div class="config-field">
                       <label>Confirmar nueva contraseña</label>

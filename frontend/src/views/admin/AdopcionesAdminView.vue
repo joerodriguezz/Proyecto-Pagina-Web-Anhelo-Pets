@@ -43,7 +43,10 @@ async function cargarSolicitudes() {
   }
 }
 
-onMounted(() => { cargarSolicitudes() })
+onMounted(() => {
+  cargarSolicitudes()
+  if (store.pets.length === 0) store.fetchPets({ status: 'Todos' })
+})
 
 // ─── Helpers de fecha ────────────────────────────────────────────────────────
 function parseDate(fechaStr) {
@@ -100,11 +103,17 @@ const filtered = computed(() => {
 })
 
 // ─── Acciones (ahora contra la BD, con auditoría de éxito y de fallo) ───────
-function sincronizarMascota(solicitud, nuevoEstadoMascota) {
+async function sincronizarMascota(solicitud, nuevoEstadoMascota) {
   const mascota = solicitud.petId
     ? store.pets.find(p => p.id === solicitud.petId)
     : store.pets.find(p => p.name === solicitud.mascota)
-  if (mascota) store.changeStatus(mascota.id, nuevoEstadoMascota)
+  if (mascota) {
+    try {
+      await store.changeStatus(mascota.id, nuevoEstadoMascota)
+    } catch (e) {
+      console.error('No se pudo sincronizar el estado de la mascota:', e)
+    }
+  }
 }
 
 // accionEnCurso = { id, tipo } de la solicitud/acción que está en vuelo,
@@ -114,14 +123,15 @@ const accionEnCurso = ref(null)
 async function procesoSolicitud(id) {
   const s = solicitudes.value.find(s => s.id === id)
   if (!s) return
-  const estadoAnterior = s.estado
   accionEnCurso.value = { id, tipo: 'proceso' }
+  errorCarga.value = ''
   try {
     await updateAdoptionRequestStatus(id, 'Proceso')
     s.estado = 'En proceso'
-    sincronizarMascota(s, 'En proceso')
+    await sincronizarMascota(s, 'En proceso')
   } catch (e) {
     console.error('No se pudo poner en proceso la solicitud:', e)
+    errorCarga.value = e?.response?.data?.message || 'No se pudo poner en proceso la solicitud.'
   }
   accionEnCurso.value = null
 }
@@ -129,14 +139,15 @@ async function procesoSolicitud(id) {
 async function aprobarSolicitud(id) {
   const s = solicitudes.value.find(s => s.id === id)
   if (!s) return
-  const estadoAnterior = s.estado
   accionEnCurso.value = { id, tipo: 'aprobar' }
+  errorCarga.value = ''
   try {
     await updateAdoptionRequestStatus(id, 'Aprobar')
     s.estado = 'Aprobada'
-    sincronizarMascota(s, 'Adoptada')
+    await sincronizarMascota(s, 'Adoptada')
   } catch (e) {
     console.error('No se pudo aprobar la solicitud:', e)
+    errorCarga.value = e?.response?.data?.message || 'No se pudo aprobar la solicitud.'
   }
   accionEnCurso.value = null
 }
@@ -144,14 +155,15 @@ async function aprobarSolicitud(id) {
 async function rechazarSolicitud(id) {
   const s = solicitudes.value.find(s => s.id === id)
   if (!s) return
-  const estadoAnterior = s.estado
   accionEnCurso.value = { id, tipo: 'rechazar' }
+  errorCarga.value = ''
   try {
     await updateAdoptionRequestStatus(id, 'Rechazar')
     s.estado = 'Rechazada'
-    sincronizarMascota(s, 'Disponible')
+    await sincronizarMascota(s, 'Disponible')
   } catch (e) {
     console.error('No se pudo rechazar la solicitud:', e)
+    errorCarga.value = e?.response?.data?.message || 'No se pudo rechazar la solicitud.'
   }
   accionEnCurso.value = null
 }

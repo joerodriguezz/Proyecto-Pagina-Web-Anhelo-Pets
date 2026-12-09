@@ -1,6 +1,6 @@
 <script setup>
 import { escapeHtml } from '../../utils/escapeHtml'
-import { ref, computed, watch, onMounted } from 'vue'
+import { ref, computed, watch, onMounted, nextTick } from 'vue'
 import { ubicacionesCR } from '../../data/ubicaciones'
 import {
   getVolunteers,
@@ -53,11 +53,14 @@ const distritosEdit = computed(() => {
   if (!formEditar.value.provincia || !formEditar.value.canton || !ubicacionesCR) return []
   return ubicacionesCR[formEditar.value.provincia]?.[formEditar.value.canton] || []
 })
+let cargandoEdicion = false
 watch(() => formEditar.value.provincia, () => {
+  if (cargandoEdicion) return
   formEditar.value.canton   = ''
   formEditar.value.distrito = ''
 })
 watch(() => formEditar.value.canton, () => {
+  if (cargandoEdicion) return
   formEditar.value.distrito = ''
 })
 
@@ -67,6 +70,7 @@ const cantonesZonaEdit = computed(() => {
   return Object.keys(ubicacionesCR[p] || {})
 })
 watch(() => formEditar.value.datosEspecificos?.zonaProvincia, () => {
+  if (cargandoEdicion) return
   if (formEditar.value.datosEspecificos)
     formEditar.value.datosEspecificos.zonaCanton = ''
 })
@@ -322,6 +326,7 @@ function abrirVer(v) {
 }
 
 function abrirEditar(v) {
+  cargandoEdicion = true
   voluntarioActivo.value = v
   const s   = v.solicitudVoluntario || {}
   const dir = s.direccion || {}
@@ -340,6 +345,7 @@ function abrirEditar(v) {
       : {}
   }
   modalEditar.value = true
+  nextTick(() => { cargandoEdicion = false })
 }
 
 const guardandoEdicion = ref(false)

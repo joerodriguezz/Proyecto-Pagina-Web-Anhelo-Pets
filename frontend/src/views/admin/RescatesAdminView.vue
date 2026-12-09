@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, watch, onMounted } from 'vue'
+import { ref, computed, watch, onMounted, nextTick } from 'vue'
 import { ubicacionesCR } from '../../data/ubicaciones'
 import { usePetsStore } from '../../stores/usePetsStore'
 import { getRescues, createRescue, updateRescue, closeRescue } from '../../services/rescueServices'
@@ -345,8 +345,16 @@ const distritosDisponibles = computed(() => {
   if (!formData.value.provincia || !formData.value.canton) return []
   return ubicacionesCR[formData.value.provincia]?.[formData.value.canton] || []
 })
-watch(() => formData.value.provincia, () => { formData.value.canton = ''; formData.value.distrito = '' })
-watch(() => formData.value.canton,    () => { formData.value.distrito = '' })
+let cargandoEdicion = false
+watch(() => formData.value.provincia, () => {
+  if (cargandoEdicion) return
+  formData.value.canton = ''
+  formData.value.distrito = ''
+})
+watch(() => formData.value.canton, () => {
+  if (cargandoEdicion) return
+  formData.value.distrito = ''
+})
 
 function handleImageUpload(e) {
   const file = e.target.files?.[0]
@@ -477,6 +485,7 @@ function openForm() {
   showForm.value     = true
 }
 function openEdit(rescate) {
+  cargandoEdicion = true
   const index = rescates.value.indexOf(rescate)
   editMode.value     = true
   editingIndex.value = index
@@ -502,6 +511,7 @@ function openEdit(rescate) {
   formErrors.value = {}
   showForm.value   = true
   showViewModal.value = false
+  nextTick(() => { cargandoEdicion = false })
 }
 function closeForm() {
   showForm.value     = false

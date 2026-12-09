@@ -1,6 +1,6 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
-
+import { escapeHtml } from '../../utils/escapeHtml'
 import { getDonations, updateDonationStatus } from '../../services/donationServices'
 
 // ─── Datos desde el backend ────────────────────────────────────
@@ -87,14 +87,22 @@ function montoFiltrado(donacion) {
   return montoEnCRC(donacion)
 }
 // ─── Estadísticas calculadas ──────────────────────────────────
+function parseFechaLocal(f) {
+  if (!f) return null
+  const datePart = String(f).split('T')[0]
+  const match = datePart.match(/^(\d{4})-(\d{2})-(\d{2})$/)
+  if (match) return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]))
+  const parsed = new Date(f)
+  return isNaN(parsed) ? null : parsed
+}
 const ahora = new Date()
 const mesActual = ahora.getMonth()
 const añoActual = ahora.getFullYear()
 const totalMes = computed(() => {
   return todasDonaciones.value
     .filter(d => {
-      const f = new Date(d.fechaDonacion || d.fechaRegistro)
-      if (d.estado !== 'Aprobada') return false
+      const f = parseFechaLocal(d.fechaDonacion || d.fechaRegistro)
+      if (!f || d.estado !== 'Aprobada') return false
       if (fechaMes.value !== null) {
         return (
           f.getMonth() === fechaMes.value &&
@@ -111,8 +119,8 @@ const totalMes = computed(() => {
 const totalAño = computed(() => {
   return todasDonaciones.value
     .filter(d => {
-      const f = new Date(d.fechaDonacion || d.fechaRegistro)
-      if (d.estado !== 'Aprobada') return false
+      const f = parseFechaLocal(d.fechaDonacion || d.fechaRegistro)
+      if (!f || d.estado !== 'Aprobada') return false
       if (fechaAño.value !== null) {
         return f.getFullYear() === fechaAño.value
       }
@@ -227,9 +235,7 @@ async function cambiarEstado(nuevoEstado) {
 
   } catch (e) {
     console.error('Error al actualizar el estado de la donación:', e)
-
-    // No se rompe la interfaz: el modal permanece abierto y el estado
-    // local no se toca si la llamada al backend falla.
+    errorCarga.value = e?.response?.data?.message || 'No se pudo actualizar el estado de la donación.'
   }
   accionEnCurso.value = null
 }
@@ -262,8 +268,10 @@ function esPDF(comprobante) {
   return extensionComprobante(comprobante) === 'pdf'
 }
 function abrirPDF(comprobante) {
+  if (!comprobante) return
   const win = window.open()
-  win.document.write(`<iframe src="${comprobante}" style="width:100%;height:100vh;border:none;"></iframe>`)
+  if (!win) return
+  win.document.write(`<iframe src="${escapeHtml(comprobante)}" style="width:100%;height:100vh;border:none;"></iframe>`)
 }
 function estadoClass(estado) {
   if (estado === 'Aprobada')  return 'badge-aprobada'

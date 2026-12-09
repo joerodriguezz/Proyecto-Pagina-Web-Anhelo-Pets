@@ -78,13 +78,10 @@ function cerrarSesion() {
       <div class="nav-user-slot">
 
         <!-- CON SESION: HamburgerMenu -->
-        <template v-if="authStore.user">
-          <HamburgerMenu />
-        </template>
+        <HamburgerMenu v-if="authStore.user" />
 
-        <!-- SIN SESION: botón hamburguesa nativo para el menú mobile -->
+        <!-- Botón hamburguesa nativo para el menú mobile -->
         <button
-          v-else
           class="hamburger"
           @click="menuOpen = !menuOpen"
           aria-label="Menu"
