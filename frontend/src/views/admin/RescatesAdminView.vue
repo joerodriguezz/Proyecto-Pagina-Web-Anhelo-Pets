@@ -572,14 +572,24 @@ async function guardarRescate() {
       }
 
       if (orig.mascotaId) {
+        const petExistente = petsStore.pets.find(p => p.id === orig.mascotaId) || {}
+        const cambiosPet = {
+          ...petExistente,
+          name:  formData.value.mascota,
+          type:  formData.value.tipoMascota,
+          age:   formData.value.edad,
+          sex:   formData.value.sexo,
+          breed: razaFinal !== 'Sin raza' ? razaFinal : '',
+        }
+        try {
+          await petsStore.updatePet(orig.mascotaId, cambiosPet)
+        } catch (err) {
+          console.error('No se pudo actualizar la mascota vinculada en el servidor:', err)
+        }
         actualizarMascotaVinculada(orig.mascotaId, {
-          name:   formData.value.mascota,
-          type:   formData.value.tipoMascota,
+          ...cambiosPet,
           image:  formData.value.foto,
           images: [{ preview: formData.value.foto, file: null, name: 'foto-rescate' }],
-          age:    formData.value.edad,
-          sex:    formData.value.sexo,
-          breed:  razaFinal !== 'Sin raza' ? razaFinal : '',
         })
       }
 

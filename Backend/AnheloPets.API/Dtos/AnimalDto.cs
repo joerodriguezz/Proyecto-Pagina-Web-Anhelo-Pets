@@ -15,6 +15,7 @@ public class AnimalDto
     public string AnimalStatus { get; set; } = string.Empty;
     public string HealthStatus { get; set; } = string.Empty;
     public string Description { get; set; } = string.Empty;
+    public string? InternalNotes { get; set; }
     public string? PhotoUrl { get; set; }
     public string? PhotoDescription { get; set; }
 }

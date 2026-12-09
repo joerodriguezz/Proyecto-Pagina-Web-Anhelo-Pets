@@ -204,6 +204,10 @@ namespace AnheloPets.API.Data.Migrations
                         .HasColumnType("text")
                         .HasColumnName("health_status");
 
+                    b.Property<string>("InternalNotes")
+                        .HasColumnType("text")
+                        .HasColumnName("internal_notes");
+
                     b.Property<string>("Personality")
                         .HasColumnType("text")
                         .HasColumnName("personality");

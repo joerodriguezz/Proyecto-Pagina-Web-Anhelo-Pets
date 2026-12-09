@@ -387,6 +387,7 @@ async function confirmarGuardar() {
     notes: serializarNotas({
       tipo: 'historial',
       vet: form.value.vet,
+      clinica: form.value.clinica,
       peso: form.value.peso,
       observaciones: form.value.observaciones_h,
     }),
@@ -404,6 +405,7 @@ async function confirmarGuardar() {
       tipo: 'vacuna',
       tipoVacuna: form.value.tipoVacuna,
       vet: form.value.vetVacuna,
+      clinica: form.value.clinicaVacuna,
       proximaDosis: form.value.proximaDosis,
       observaciones: form.value.observaciones_v,
     }),

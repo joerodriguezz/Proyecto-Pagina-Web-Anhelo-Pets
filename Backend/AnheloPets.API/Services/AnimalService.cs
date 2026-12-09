@@ -77,10 +77,10 @@ public class AnimalService : IAnimalService
 
     private List<AnimalDto> ExecuteAnimalReader(IDbCommand command)
     {
+        var animals = new List<AnimalDto>();
         try
         {
             using var reader = command.ExecuteReader();
-            var animals = new List<AnimalDto>();
 
             while (reader.Read())
             {
@@ -108,13 +108,31 @@ public class AnimalService : IAnimalService
                     Personality = GetString(reader, "personality")
                 });
             }
-
-            return animals;
         }
         finally
         {
             command.Connection?.Close();
         }
+
+        if (animals.Count > 0)
+        {
+            var ids = animals.Select(a => a.AnimalId!).Where(id => !string.IsNullOrEmpty(id)).ToList();
+            var notesById = _dbContext.Animals
+                .AsNoTracking()
+                .Where(a => ids.Contains(a.AnimalId!))
+                .Select(a => new { a.AnimalId, a.InternalNotes })
+                .ToDictionary(a => a.AnimalId!, a => a.InternalNotes);
+
+            foreach (var animal in animals)
+            {
+                if (animal.AnimalId != null && notesById.TryGetValue(animal.AnimalId, out var notes))
+                {
+                    animal.InternalNotes = notes;
+                }
+            }
+        }
+
+        return animals;
     }
 
     private IDbCommand CreateCommand(string commandText)

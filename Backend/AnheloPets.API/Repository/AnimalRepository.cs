@@ -28,6 +28,7 @@ public class AnimalRepository
             Size = dto.Size,
             Personality = dto.Personality,
             Description = dto.Description,
+            InternalNotes = dto.InternalNotes,
             DateOfBirth = ComputeBirthDate(dto),
         };
 
@@ -55,6 +56,7 @@ public class AnimalRepository
         entity.Size = dto.Size;
         entity.Personality = dto.Personality;
         entity.Description = dto.Description;
+        entity.InternalNotes = dto.InternalNotes;
 
         await _context.SaveChangesAsync();
 
@@ -71,6 +73,7 @@ public class AnimalRepository
             AnimalStatus = entity.AnimalStatus,
             HealthStatus = entity.HealthStatus,
             Description = entity.Description ?? string.Empty,
+            InternalNotes = entity.InternalNotes,
         };
     }
 

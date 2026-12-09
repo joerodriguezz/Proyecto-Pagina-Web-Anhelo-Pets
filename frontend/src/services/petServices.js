@@ -17,9 +17,10 @@ function mapPetToDto(pet) {
     sex:          pet.sex === 'Hembra' ? 'H' : 'M',
     size:         pet.size || null,
     personality:  pet.personality || null,
-    animalStatus: pet.status || 'Disponible',
-    healthStatus: pet.healthBasic || '',
-    description:  pet.description || ''
+    animalStatus:  pet.status || 'Disponible',
+    healthStatus:  pet.healthBasic || '',
+    description:   pet.description || '',
+    internalNotes: pet.internalNotes || null
   }
 }
 
@@ -29,19 +30,20 @@ function mapDtoToPet(dto) {
   if (dto.ageMonths) ageParts.push(`${dto.ageMonths} mes${dto.ageMonths !== 1 ? 'es' : ''}`)
 
   return {
-    id:          dto.animalId,
-    name:        dto.animalName,
-    type:        dto.species,
-    breed:       dto.breed,
-    age:         ageParts.join(' ') || 'Desconocida',
-    sex:         dto.sex === 'H' ? 'Hembra' : dto.sex === 'M' ? 'Macho' : dto.sex || '',
-    size:        dto.size || 'Mediano',
-    personality: dto.personality || '',
-    status:      dto.animalStatus,
-    healthBasic: dto.healthStatus,
-    description: dto.description,
-    images:      dto.photoUrl ? [{ preview: dto.photoUrl }] : [],
-    image:       dto.photoUrl || '',
+    id:            dto.animalId,
+    name:          dto.animalName,
+    type:          dto.species,
+    breed:         dto.breed,
+    age:           ageParts.join(' ') || 'Desconocida',
+    sex:           dto.sex === 'H' ? 'Hembra' : dto.sex === 'M' ? 'Macho' : dto.sex || '',
+    size:          dto.size || 'Mediano',
+    personality:   dto.personality || '',
+    status:        dto.animalStatus,
+    healthBasic:   dto.healthStatus,
+    description:   dto.description,
+    internalNotes: dto.internalNotes || '',
+    images:        dto.photoUrl ? [{ preview: dto.photoUrl }] : [],
+    image:         dto.photoUrl || '',
   }
 }
 

@@ -39,4 +39,7 @@ public class Animal
     [Column("description")]
     public string? Description { get; set; }
 
+    [Column("internal_notes")]
+    public string? InternalNotes { get; set; }
+
 }

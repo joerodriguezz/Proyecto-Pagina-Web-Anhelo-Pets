@@ -61,6 +61,7 @@ export function groupHealthRecordsByAnimal(records) {
             id: rec.animalMedicalRecordId,
             // El nombre real viene del backend; el guardado en notas queda de respaldo.
             vet: rec.veterinarianName || extra.vet || '',
+            clinica: extra.clinica || '',
             observaciones: extra.observaciones || '',
             creadoEn: rec.createdAt || '',
         }
