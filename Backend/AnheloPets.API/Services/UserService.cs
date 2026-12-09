@@ -1,5 +1,4 @@
 using AnheloPets.API.Models;
-using System.Security.Cryptography;
 using AnheloPets.API.Data;
 using AnheloPets.API.DTOs;
 using AnheloPets.API.Exceptions;
@@ -11,9 +10,6 @@ namespace AnheloPets.API.Services;
 
 public class UserService : IUserService
 {
-    private const int HashIterations = 100_000;
-    private const int SaltSize = 16;
-    private const int KeySize = 32;
     private static readonly string[] AllowedPhotoTypes = { "image/jpeg", "image/png", "image/webp" };
     private const long MaxPhotoBytes = 5 * 1024 * 1024;
 
@@ -41,7 +37,7 @@ public class UserService : IUserService
         var nameParts = request.FirstName.Trim().Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
         request.FirstName = nameParts.Length > 0 ? nameParts[0] : request.FirstName;
         request.LastName = nameParts.Length > 1 ? nameParts[1] : string.Empty;
-        request.Password = HashPassword(request.Password);
+        request.Password = PasswordHasher.Hash(request.Password);
 
         var created = await _authRepository.Register(request);
         var enriched = await GetAuthUser(created.Username) ?? created;
@@ -69,7 +65,7 @@ public class UserService : IUserService
             throw new UnauthorizedException("Correo o contraseña incorrectos");
         }
 
-        if (!VerifyPassword(request.Password, authUser.Password))
+        if (!PasswordHasher.Verify(request.Password, authUser.Password))
         {
             await AuditLogin(authUser.UserId, authUser.Username, null, false, "Contraseña incorrecta.");
             throw new UnauthorizedException("Correo o contraseña incorrectos");
@@ -141,7 +137,7 @@ public class UserService : IUserService
         var user = await _dbContext.Users.FindAsync(userId)
             ?? throw new NotFoundException("No existe una cuenta con este correo.");
 
-        user.PasswordHash = HashPassword(request.NewPassword);
+        user.PasswordHash = PasswordHasher.Hash(request.NewPassword);
         user.ModifiedAt = DateTime.UtcNow;
         user.ModifiedBy = "password-reset";
         await _dbContext.SaveChangesAsync();
@@ -295,28 +291,5 @@ public class UserService : IUserService
             NationalId = row.up.NationalityId,
             PhonePrimary = row.uc.PhonePrimary
         };
-    }
-
-    private static string HashPassword(string password)
-    {
-        var salt = RandomNumberGenerator.GetBytes(SaltSize);
-        var hash = Rfc2898DeriveBytes.Pbkdf2(password, salt, HashIterations, HashAlgorithmName.SHA256, KeySize);
-
-        return $"pbkdf2${HashIterations}${Convert.ToBase64String(salt)}${Convert.ToBase64String(hash)}";
-    }
-
-    private static bool VerifyPassword(string password, string storedHash)
-    {
-        var parts = storedHash.Split('$');
-        if (parts.Length != 4 || parts[0] != "pbkdf2" || !int.TryParse(parts[1], out var iterations))
-        {
-            return false;
-        }
-
-        var salt = Convert.FromBase64String(parts[2]);
-        var expectedHash = Convert.FromBase64String(parts[3]);
-        var actualHash = Rfc2898DeriveBytes.Pbkdf2(password, salt, iterations, HashAlgorithmName.SHA256, expectedHash.Length);
-
-        return CryptographicOperations.FixedTimeEquals(actualHash, expectedHash);
     }
 }

@@ -48,6 +48,20 @@ public class ExceptionHandlingMiddleware
 
             LogException(apiException.StatusCode, apiException.Message, apiException.ErrorCode);
         }
+        else if (FindUniqueViolation(exception) is { } constraint)
+        {
+            // Registro duplicado (cédula, correo, usuario...): es un error del dato enviado,
+            // no del servidor. Antes llegaba al usuario como un 500 genérico.
+            context.Response.StatusCode = StatusCodes.Status409Conflict;
+            response = new ErrorResponseDto
+            {
+                StatusCode = StatusCodes.Status409Conflict,
+                Message = DuplicateMessage(constraint),
+                ErrorCode = "DUPLICATE_VALUE"
+            };
+
+            LogException(StatusCodes.Status409Conflict, exception.Message, "DUPLICATE_VALUE");
+        }
         else
         {
             context.Response.StatusCode = StatusCodes.Status500InternalServerError;
@@ -68,6 +82,24 @@ public class ExceptionHandlingMiddleware
 
         return context.Response.WriteAsJsonAsync(response);
     }
+
+    private static string? FindUniqueViolation(Exception exception)
+    {
+        for (var e = exception; e != null; e = e.InnerException)
+        {
+            if (e is Npgsql.PostgresException { SqlState: Npgsql.PostgresErrorCodes.UniqueViolation } pg)
+                return pg.ConstraintName ?? string.Empty;
+        }
+        return null;
+    }
+
+    private static string DuplicateMessage(string constraint) => constraint switch
+    {
+        var c when c.Contains("national_id") => "Ya existe un registro con esta cédula.",
+        var c when c.Contains("email") => "Ya existe un registro con este correo.",
+        var c when c.Contains("username") => "Ese nombre de usuario ya está en uso.",
+        _ => "Ya existe un registro con esos datos.",
+    };
 
     private void LogException(int statusCode, string message, string? errorCode, Exception? exception = null)
     {

@@ -1,5 +1,4 @@
 using System.Data;
-using AnheloPets.API.Controllers;
 using AnheloPets.API.Data;
 using AnheloPets.API.DTOs;
 using AnheloPets.API.Repository;
@@ -76,28 +75,6 @@ public class AnimalService : IAnimalService
         return await _animalRepository.Update(id, animal);
     }
 
-    private void AddAnimalWriteParameters(IDbCommand command, AnimalDto animal, bool includeModifiedBy)
-    {
-        AddParameter(command, "species", animal.Species);
-        AddParameter(command, "breed", animal.Breed);
-        AddParameter(command, "animalName", animal.AnimalName);
-        AddParameter(command, "animalStatus", string.IsNullOrWhiteSpace(animal.AnimalStatus) ? "Disponible" : animal.AnimalStatus);
-        AddParameter(command, "healthStatus", string.IsNullOrWhiteSpace(animal.HealthStatus) ? "Pendiente" : animal.HealthStatus);
-        AddParameter(command, "birthDate", animal.BirthDate);
-        AddParameter(command, "sex", animal.Sex);
-        AddParameter(command, "description", animal.Description);
-
-        if (includeModifiedBy)
-        {
-            AddParameter(command, "modifiedBy", "api");
-            return;
-        }
-
-        AddParameter(command, "photoUrl", string.Empty);
-        AddParameter(command, "photoDescription", string.Empty);
-        AddParameter(command, "createdBy", "api");
-    }
-
     private List<AnimalDto> ExecuteAnimalReader(IDbCommand command)
     {
         try
@@ -154,30 +131,6 @@ public class AnimalService : IAnimalService
         return command;
     }
 
-    private static object? ExecuteScalar(IDbCommand command)
-    {
-        try
-        {
-            return command.ExecuteScalar();
-        }
-        finally
-        {
-            command.Connection?.Close();
-        }
-    }
-
-    private static void ExecuteNonQuery(IDbCommand command)
-    {
-        try
-        {
-            command.ExecuteNonQuery();
-        }
-        finally
-        {
-            command.Connection?.Close();
-        }
-    }
-
     private static void AddParameter(IDbCommand command, string name, object? value)
     {
         var parameter = command.CreateParameter();
@@ -203,12 +156,6 @@ public class AnimalService : IAnimalService
         if (reader.IsDBNull(ordinal)) return string.Empty;
         var value = reader.GetValue(ordinal);
         return value?.ToString() ?? string.Empty;
-    }
-
-    private static long GetInt64(IDataRecord reader, string name)
-    {
-        var ordinal = reader.GetOrdinal(name);
-        return reader.GetInt64(ordinal);
     }
 
     private static int? GetInt32(IDataRecord reader, string name)

@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using AnheloPets.API.Data;
 using AnheloPets.API.DTOs;
 using AnheloPets.API.Exceptions;
@@ -130,7 +129,7 @@ public class VolunteerRepository
             var user = new User
             {
                 Username = await BuildUniqueUsername(dto),
-                PasswordHash = HashPassword(dto.Password),
+                PasswordHash = AnheloPets.API.Services.PasswordHasher.Hash(dto.Password),
                 CreatedAt = DateTime.UtcNow,
                 CreatedBy = dto.CreatedBy,
             };
@@ -280,15 +279,6 @@ public class VolunteerRepository
         }
 
         return candidate;
-    }
-
-    private static string HashPassword(string password)
-    {
-        const int iterations = 100_000;
-        var salt = RandomNumberGenerator.GetBytes(16);
-        var hash = Rfc2898DeriveBytes.Pbkdf2(password, salt, iterations, HashAlgorithmName.SHA256, 32);
-
-        return $"pbkdf2${iterations}${Convert.ToBase64String(salt)}${Convert.ToBase64String(hash)}";
     }
 
     private IQueryable<VolunteerDto> BaseQuery()

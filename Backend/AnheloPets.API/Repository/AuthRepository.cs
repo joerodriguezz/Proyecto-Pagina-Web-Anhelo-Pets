@@ -25,6 +25,14 @@ public class AuthRepository
             throw new BadRequestException("Ya existe una cuenta con este correo.", "EMAIL_ALREADY_REGISTERED");
         }
 
+        // user_profiles.national_id es único: sin este chequeo la BD respondía con un 500.
+        var nationalId = dto.NationalId?.Trim();
+        if (!string.IsNullOrEmpty(nationalId) &&
+            await _context.UserProfiles.AnyAsync(p => p.NationalityId == nationalId))
+        {
+            throw new BadRequestException("Ya existe una cuenta con esta cédula.", "NATIONAL_ID_ALREADY_REGISTERED");
+        }
+
         await using var transaction = await _context.Database.BeginTransactionAsync();
         try
         {

@@ -17,8 +17,21 @@ public class UserAdminRepository
 
     public async Task<List<UserAdminDto>> GetAll()
     {
-        var users = await (
+        return await WithRoles(await BaseQuery(null).ToListAsync());
+    }
+
+    public async Task<UserAdminDto?> GetById(string userId)
+    {
+        // Antes cargaba todos los usuarios y filtraba en memoria.
+        var users = await BaseQuery(userId).ToListAsync();
+        return (await WithRoles(users)).FirstOrDefault();
+    }
+
+    private IQueryable<UserAdminDto> BaseQuery(string? userId)
+    {
+        return
             from u in _context.Users
+            where userId == null || u.UserId == userId
             join p in _context.UserProfiles on u.UserId equals p.UserId into profiles
             from p in profiles.DefaultIfEmpty()
             join c in _context.UserContacts on u.UserId equals c.UserId into contacts
@@ -44,16 +57,7 @@ public class UserAdminRepository
                 IsVolunteer = v != null,
                 VolunteerType = v != null ? v.VolunteerType : null,
                 VolunteerValidationStatus = v != null ? v.ValidationStatus : null,
-            })
-            .ToListAsync();
-
-        return await WithRoles(users);
-    }
-
-    public async Task<UserAdminDto?> GetById(string userId)
-    {
-        var all = await GetAll();
-        return all.FirstOrDefault(u => u.UserId == userId);
+            };
     }
 
     public async Task<bool> UserExists(string userId)
