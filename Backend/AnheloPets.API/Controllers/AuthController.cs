@@ -3,6 +3,7 @@ using AnheloPets.API.DTOs;
 using AnheloPets.API.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace AnheloPets.API.Controllers;
 
@@ -19,6 +20,7 @@ public class AuthController : ControllerBase
         _passwordResetService = passwordResetService;
     }
 
+    [EnableRateLimiting("auth")]
     [HttpPost("register")]
     public async Task<IActionResult> Register([FromBody] RegisterUserDto request)
     {
@@ -30,6 +32,7 @@ public class AuthController : ControllerBase
     /// Lo usa el formulario de registro antes de enviar el código de verificación,
     /// para no mandarle correos al dueño de una cuenta existente.
     /// </summary>
+    [EnableRateLimiting("auth")]
     [HttpPost("email-available")]
     public async Task<IActionResult> EmailAvailable([FromBody] PasswordResetRequestDto request)
     {
@@ -37,6 +40,7 @@ public class AuthController : ControllerBase
         return Ok(new { available = await _userService.IsEmailAvailable(request.Email) });
     }
 
+    [EnableRateLimiting("auth")]
     [HttpPost("login")]
     public async Task<IActionResult> Login([FromBody] LoginDtoRequest request)
     {
@@ -59,6 +63,7 @@ public class AuthController : ControllerBase
         return Ok(result);
     }
 
+    [EnableRateLimiting("auth")]
     [HttpPost("password-reset/request")]
     public async Task<IActionResult> RequestPasswordReset([FromBody] PasswordResetRequestDto request)
     {
@@ -67,6 +72,7 @@ public class AuthController : ControllerBase
         return NoContent();
     }
 
+    [EnableRateLimiting("auth")]
     [HttpPost("password-reset/verify")]
     public IActionResult VerifyPasswordResetCode([FromBody] PasswordResetVerifyDto request)
     {
@@ -75,6 +81,7 @@ public class AuthController : ControllerBase
         return NoContent();
     }
 
+    [EnableRateLimiting("auth")]
     [HttpPost("password-reset")]
     public async Task<IActionResult> ResetPasswordByEmail([FromBody] ResetPasswordDto request)
     {
