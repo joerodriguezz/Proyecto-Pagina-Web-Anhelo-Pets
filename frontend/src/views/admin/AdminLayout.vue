@@ -18,7 +18,7 @@ import {
   PanelLeftOpen,
   Menu,
   X
-} from 'lucide-vue-next'
+} from '@lucide/vue'
 
 const route = useRoute()
 const router = useRouter()

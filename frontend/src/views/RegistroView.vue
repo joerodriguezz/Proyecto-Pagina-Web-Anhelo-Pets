@@ -19,7 +19,6 @@ import {
 
 import { register, isEmailAvailable } from '../services/authServices'
 
-console.log("Registro cargado")
 const router = useRouter()
 
 /* ─────────────────────────────
@@ -118,11 +117,6 @@ async function enviarCorreoVerificacion(codigo) {
 
     })
 
-    console.log(
-      'PUBLIC KEY USADA:',
-      EMAILJS_PUBLIC_KEY
-    )
-
     window.emailjs.init({
       publicKey: EMAILJS_PUBLIC_KEY
     })
@@ -189,7 +183,6 @@ async function reenviarCodigo() {
     codigoIngresado.value = ''
 
     await enviarCorreoVerificacion(nuevoCodigo)
-    console.log('Código reenviado correctamente')
   } catch (err) {
 
   console.error('ERROR COMPLETO EMAILJS:', err)
