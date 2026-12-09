@@ -42,7 +42,7 @@ function mapUsuario(dto) {
     pais: dto.nationality || '',
     activo: dto.active,
     solicitudVoluntario: dto.isVolunteer
-      ? { estado: dto.volunteerValidationStatus }
+      ? { estado: ({ Pendiente: 'Pendiente', Aprobado: 'Aprobada', Rechazado: 'Rechazada' }[dto.volunteerValidationStatus] ?? dto.volunteerValidationStatus) }
       : null,
   }
 }

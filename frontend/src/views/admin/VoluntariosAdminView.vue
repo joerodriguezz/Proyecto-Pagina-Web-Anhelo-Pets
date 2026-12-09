@@ -92,13 +92,16 @@ const ESTADO_DB_A_VISTA = { Pendiente: 'Pendiente', Aprobado: 'Aprobada', Rechaz
 
 function mapVoluntario(d) {
   const id      = d.volunteerId ?? d._id ?? d.id
-  const nombre  = d.nombre || d.name || d.user?.nombre || d.user?.name || d.usuario?.nombre || d.email
+  const nombre  = d.fullName || d.nombre || d.name || d.user?.nombre || d.user?.name || d.usuario?.nombre || d.email
   const detalles = parseApplicationDetails(d.applicationDetails)
   const direccion = {
     provincia: d.city ?? '',
     canton:    d.town ?? '',
     distrito:  d.district ?? '',
   }
+  const estado = d.active === false
+    ? 'Inactivo'
+    : (ESTADO_DB_A_VISTA[d.validationStatus] ?? d.validationStatus ?? d.status ?? d.estado ?? 'Pendiente')
   const solicitudVoluntario = {
     nombre,
     cedula:    d.nationalId ?? '',
@@ -108,7 +111,7 @@ function mapVoluntario(d) {
     tipo:      d.volunteerType ?? '',
     datosEspecificos: detalles,
     motivo:    d.motivation ?? '',
-    estado: ESTADO_DB_A_VISTA[d.validationStatus] ?? d.validationStatus ?? d.status ?? d.estado ?? 'Pendiente',
+    estado,
   }
   return {
     id,

@@ -441,9 +441,10 @@ async function savePet() {
   } else {
     try {
       const { data: created } = await createAnimals(petData)
-      if (created?.id) {
-        await subirFotosNuevas(created.id, petData.name)
-        await reconciliarCasaCuna(created.id)
+      const createdId = created?.animalId ?? created?.id
+      if (createdId) {
+        await subirFotosNuevas(createdId, petData.name)
+        await reconciliarCasaCuna(createdId)
       }
       await store.fetchPets({ status: 'Todos' })
       showToast('success', 'Mascota registrada correctamente')

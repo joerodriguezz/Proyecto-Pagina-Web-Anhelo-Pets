@@ -11,10 +11,13 @@ import { createAnimals, uploadAnimalPhoto } from '../../services/petServices'
 /* ─── Store de mascotas ─────────────────────────────────── */
 const petsStore = usePetsStore()
 
-onMounted(() => {
-  petsStore.fetchPets({ status: 'Todos' })
-  cargarVoluntarios()
-  cargarCasasCuna()
+onMounted(async () => {
+  await Promise.all([
+    petsStore.fetchPets({ status: 'Todos' }),
+    cargarVoluntarios(),
+    cargarCasasCuna(),
+  ])
+  await cargarRescates()
 })
 
 /* ─── Estado principal ──────────────────────────────────── */
@@ -305,7 +308,6 @@ async function cargarRescates() {
     showToast('error', 'No se pudieron cargar los rescates desde el servidor.')
   }
 }
-cargarRescates()
 
 /* ─── Estadísticas ───────────────────────────────────────── */
 const ahora     = new Date()
@@ -605,7 +607,7 @@ async function guardarRescate() {
       healthBasic: 'Por evaluar',
       description: formData.value.descripcion,
     })
-    animalIdReal = creada?.id ?? null
+    animalIdReal = creada?.animalId ?? creada?.id ?? null
     mascotaCreada = !!animalIdReal
   } catch (err) {
     console.error('No se pudo registrar la mascota del rescate:', err)
