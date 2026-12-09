@@ -1,12 +1,15 @@
 <script setup>
 import { escapeHtml } from '../../utils/escapeHtml'
 import { ref, computed, onMounted } from 'vue'
-import { getUsers, updateUserStatus } from '../../services/usersAdminServices'
+import { getUsers, getRoles, updateUserStatus, updateUserRoles } from '../../services/usersAdminServices'
 
 const usuarios = ref([])
+const rolesDisponibles = ref([])
 const cargando = ref(false)
 const showModal = ref(false)
 const selectedUser = ref(null)
+const rolesEditando = ref([])
+const guardandoRoles = ref(false)
 
 const filtroTexto = ref('')
 const filtroRol = ref('Todos')
@@ -60,15 +63,27 @@ async function cargarUsuarios() {
   }
 }
 
-onMounted(cargarUsuarios)
+async function cargarRoles() {
+  try {
+    const { data } = await getRoles()
+    rolesDisponibles.value = data || []
+  } catch {
+    rolesDisponibles.value = []
+  }
+}
+
+onMounted(() => {
+  cargarUsuarios()
+  cargarRoles()
+})
 
 async function toggleEstado(user) {
   try {
     await updateUserStatus(user.id, !user.activo)
     user.activo = !user.activo
     mostrarToast(user.activo ? 'Usuario activado.' : 'Usuario desactivado.')
-  } catch {
-    mostrarToast('No se pudo actualizar el estado del usuario.', 'error')
+  } catch (err) {
+    mostrarToast(err?.response?.data?.message || 'No se pudo actualizar el estado del usuario.', 'error')
   }
 }
 
@@ -110,12 +125,41 @@ function cancelarConfirmacion() {
 
 function verDetalle(user) {
   selectedUser.value = { ...user }
+  rolesEditando.value = [...(user.roleIds || [])]
   showModal.value = true
 }
 
 function cerrarModal() {
   showModal.value = false
   selectedUser.value = null
+  rolesEditando.value = []
+}
+
+function toggleRolEditando(roleId) {
+  const idx = rolesEditando.value.indexOf(roleId)
+  if (idx === -1) {
+    rolesEditando.value.push(roleId)
+  } else {
+    rolesEditando.value.splice(idx, 1)
+  }
+}
+
+async function guardarRolesUsuario() {
+  if (!selectedUser.value || rolesEditando.value.length === 0) return
+  guardandoRoles.value = true
+  try {
+    const { data } = await updateUserRoles(selectedUser.value.id, rolesEditando.value)
+    const actualizado = mapUsuario(data)
+    selectedUser.value = { ...actualizado }
+    rolesEditando.value = [...actualizado.roleIds]
+    const idx = usuarios.value.findIndex(u => u.id === actualizado.id)
+    if (idx !== -1) usuarios.value[idx] = actualizado
+    mostrarToast('Roles actualizados correctamente.')
+  } catch (err) {
+    mostrarToast(err?.response?.data?.message || 'No se pudieron actualizar los roles.', 'error')
+  } finally {
+    guardandoRoles.value = false
+  }
 }
 
 const actualizandoEstado = ref(false)
@@ -127,8 +171,8 @@ async function setEstadoUsuario(activo) {
     const idx = usuarios.value.findIndex(u => u.id === selectedUser.value.id)
     if (idx !== -1) usuarios.value[idx].activo = activo
     mostrarToast(activo ? 'Usuario activado.' : 'Usuario desactivado.')
-  } catch {
-    mostrarToast('No se pudo actualizar el estado del usuario.', 'error')
+  } catch (err) {
+    mostrarToast(err?.response?.data?.message || 'No se pudo actualizar el estado del usuario.', 'error')
   }
   actualizandoEstado.value = false
   cerrarModal()
@@ -501,12 +545,38 @@ const ESTADO_TAB_LABEL = {
                     <div class="block block-wide">
                       <h4 class="block-title">
                         <span class="block-title-icon">
-                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
                         </span>
-                        Nota
+                        Asignar roles
                       </h4>
-                      <div class="tint-box tint-box--warn tint-box--desc">
-                        <span>El rol se actualiza automáticamente desde <strong>Solicitudes de Voluntariado</strong> al aprobar o rechazar una postulación.</span>
+                      <div class="roles-assign-box">
+                        <div class="roles-chips-grid">
+                          <label
+                            v-for="r in rolesDisponibles"
+                            :key="r.roleId"
+                            class="role-check-chip"
+                            :class="{ 'role-check-chip--active': rolesEditando.includes(r.roleId) }"
+                          >
+                            <input
+                              type="checkbox"
+                              :checked="rolesEditando.includes(r.roleId)"
+                              @change="toggleRolEditando(r.roleId)"
+                            />
+                            <span>{{ r.roleName }}</span>
+                          </label>
+                        </div>
+                        <div class="roles-assign-actions">
+                          <span class="roles-hint">El rol también se actualiza al aprobar voluntariado.</span>
+                          <button
+                            type="button"
+                            class="btn btn--primary btn--sm"
+                            :disabled="guardandoRoles || rolesEditando.length === 0"
+                            @click="guardarRolesUsuario"
+                          >
+                            <span v-if="guardandoRoles" class="btn-spinner"></span>
+                            {{ guardandoRoles ? 'Guardando...' : 'Guardar roles' }}
+                          </button>
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -867,6 +937,16 @@ const ESTADO_TAB_LABEL = {
 .btn-cancel:hover { background:#FAFBFA; color:var(--texto); border-color:#D3D8D3; }
 .btn-danger { height:38px; padding:0 16px; border-radius:9px; background:var(--rojo-bg); border:none; color:var(--rojo); font-size:13px; font-weight:600; cursor:pointer; transition:background-color .16s ease, color .16s ease; }
 .btn-danger:hover { background:var(--rojo); color:#fff; }
+
+/* Asignación de roles */
+.roles-assign-box { display:flex; flex-direction:column; gap:12px; }
+.roles-chips-grid { display:flex; flex-wrap:wrap; gap:8px; }
+.role-check-chip { display:inline-flex; align-items:center; gap:7px; padding:7px 12px; border-radius:9px; background:var(--fondo); border:1px solid var(--borde); font-size:12.5px; font-weight:600; color:var(--texto-sec); cursor:pointer; transition:all .16s ease; }
+.role-check-chip input { accent-color:var(--verde); cursor:pointer; }
+.role-check-chip--active { background:#EDF6EF; border-color:#C9E4CE; color:#2E7D45; }
+.roles-assign-actions { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+.roles-hint { font-size:11.5px; color:var(--texto-ter); }
+.btn--sm { height:34px; padding:0 14px; font-size:12.5px; }
 
 /* Animaciones modal */
 .modal-fade-enter-active, .modal-fade-leave-active { transition:opacity 0.22s ease; }

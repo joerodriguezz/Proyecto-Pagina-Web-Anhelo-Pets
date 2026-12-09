@@ -567,9 +567,7 @@ const donutSegments = computed(() => {
   --rojo-claro:     #FDECEA;
   --sombra-sm:      0 1px 2px rgba(58,71,60,.03);
   --sombra-md:      0 2px 4px rgba(58,71,60,.05), 0 14px 32px -14px rgba(58,71,60,.18);
-  background:
-    radial-gradient(ellipse 800px 420px at 12% 0%, rgba(146,168,148,.08), transparent),
-    var(--fondo);
+  background: transparent;
 }
 
 /* ── Encabezado ── */

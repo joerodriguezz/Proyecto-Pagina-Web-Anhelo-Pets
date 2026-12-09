@@ -199,7 +199,7 @@ const handleMobileNavClick = () => {
 .admin-shell {
   display: flex;
   min-height: 100vh;
-  background: #FAFAFA;
+  background: #F7F8F7;
   font-family: 'Inter', sans-serif;
 }
 

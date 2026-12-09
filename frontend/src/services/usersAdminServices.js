@@ -4,6 +4,10 @@ export const getUsers = () => {
     return get('/api/users')
 }
 
+export const getRoles = () => {
+    return get('/api/roles')
+}
+
 export const updateUserStatus = (userId, active) => {
     return patch(`/api/users/${userId}/status`, {
         active,
