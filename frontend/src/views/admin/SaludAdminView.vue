@@ -150,10 +150,12 @@ const PASOS = [
    usuario empezó a llenar esa sección (para no guardar un registro a
    medias), y solo se crea el expediente correspondiente si tiene datos. */
 function vacunaTieneDatos() {
-  return !!(form.value.tipoVacuna?.trim() || form.value.fechaAplicacion)
+  const f = form.value
+  return !!(f.tipoVacuna?.trim() || f.fechaAplicacion || f.proximaDosis || f.vetVacuna?.trim() || f.observaciones_v?.trim())
 }
 function tratamientoTieneDatos() {
-  return !!(form.value.tipoTratamiento?.trim() || form.value.fechaTrat)
+  const f = form.value
+  return !!(f.tipoTratamiento?.trim() || f.fechaTrat || f.medicamento?.trim() || f.dosis?.trim() || f.observaciones_t?.trim())
 }
 const TOTAL_PASOS = PASOS.length
 const pasoActual = ref(1)
@@ -473,7 +475,7 @@ function formatFecha(f) {
   return `${d} ${meses[parseInt(m)-1]} ${y}`
 }
 
-const mascotasActivas = computed(() => store.pets.filter(p => p.active !== false))
+const mascotasActivas = computed(() => store.pets.filter(p => p.status !== 'Inactiva'))
 
 /* ─── Badge de estado (idéntico a statusBadgeClass de Mascotas.vue) ── */
 const statusBadgeClass = s => ({
@@ -543,7 +545,7 @@ const stats = computed(() => {
   })
   return {
     historial, vacunas, tratamientos,
-    mascotas: store.pets.filter(p => p.active !== false).length,
+    mascotas: store.pets.filter(p => p.status !== 'Inactiva').length,
   }
 })
 

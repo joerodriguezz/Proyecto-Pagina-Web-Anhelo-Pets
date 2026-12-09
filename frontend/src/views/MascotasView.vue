@@ -38,17 +38,9 @@ const filtered = computed(() =>
 const adoptedPets = computed(() => pets.value.filter(pet => pet.status === 'Adoptada'))
 
 function buildQueryParams() {
-  // status:'Todos' siempre — el filtro de estado (chip Disponible/En proceso)
-  // se aplica en el cliente, porque el backend por defecto solo trae
-  // "Disponible" y eso ocultaba "En proceso" (y "Adoptada") incluso con
-  // el chip "Todos" seleccionado.
-  const params = { status: 'Todos' }
-
-  if (filterType.value !== 'Todos') params.type = filterType.value
-  if (filterSex.value !== 'Todos') params.sex = filterSex.value
-  if (searchQuery.value.trim()) params.search = searchQuery.value.trim()
-
-  return params
+  // status:'Todos' siempre — los filtros de tipo, sexo, estado y búsqueda
+  // se aplican de forma reactiva en `filtered` sobre el catálogo completo.
+  return { status: 'Todos' }
 }
 
 async function loadAnimals() {
@@ -69,8 +61,6 @@ async function loadAnimals() {
 }
 
 onMounted(loadAnimals)
-
-watch([filterType, filterSex, filterStatus, searchQuery], loadAnimals)
 
 const statusColor = status => ({
   'Disponible': 'badge-green',
@@ -258,6 +248,14 @@ watch(adoptedPets, checkOverflow)
           </div>
         </div>
       </div>
+    </div>
+
+    <!-- Estado de error -->
+    <div v-else-if="error" class="empty-state">
+      <i class='bx bx-error-circle'></i>
+      <h3>{{ error }}</h3>
+      <p>Ocurrió un problema al consultar el catálogo. Intenta nuevamente.</p>
+      <button class="clear-btn" style="margin-top: 12px;" @click="loadAnimals">Reintentar</button>
     </div>
 
     <!-- Estado vacío -->
