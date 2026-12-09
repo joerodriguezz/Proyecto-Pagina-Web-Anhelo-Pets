@@ -24,17 +24,7 @@ public class VolunteersController : ControllerBase
 
     [Authorize(Roles = "Admin")]
     [HttpGet("{id}")]
-    public async Task<IActionResult> GetById(string id)
-    {
-        try
-        {
-            return Ok(await _volunteerService.GetById(id));
-        }
-        catch (ApiException ex) when (ex.StatusCode == 404)
-        {
-            return NotFound(new { message = ex.Message });
-        }
-    }
+    public async Task<IActionResult> GetById(string id) => Ok(await _volunteerService.GetById(id));
 
     /// <summary>La solicitud del usuario autenticado. Null si todavía no envió una.</summary>
     [Authorize]

@@ -10,9 +10,6 @@ namespace AnheloPets.API.Services;
 
 public class UserService : IUserService
 {
-    private static readonly string[] AllowedPhotoTypes = { "image/jpeg", "image/png", "image/webp" };
-    private const long MaxPhotoBytes = 5 * 1024 * 1024;
-
     private readonly AuthRepository _authRepository;
     private readonly IJwtService _jwtService;
     private readonly ISupabaseStorageService _storageService;
@@ -152,26 +149,13 @@ public class UserService : IUserService
             return null;
         }
 
-        if (file == null || file.Length == 0)
-        {
-            throw new BadRequestException("El archivo es obligatorio.");
-        }
+        var (ext, contentType) = await ImageUploadValidator.ValidateAsync(file);
 
-        if (!AllowedPhotoTypes.Contains(file.ContentType))
-        {
-            throw new BadRequestException("Solo se permiten imágenes JPG, PNG o WEBP.");
-        }
-
-        if (file.Length > MaxPhotoBytes)
-        {
-            throw new BadRequestException("La imagen no puede superar 5MB.");
-        }
-
-        var path = $"profiles/{userId}/{Guid.NewGuid()}{Path.GetExtension(file.FileName)}";
+        var path = $"profiles/{userId}/{Guid.NewGuid()}{ext}";
         string publicUrl;
         using (var stream = file.OpenReadStream())
         {
-            publicUrl = await _storageService.UploadPublicAsync("public-media", path, stream, file.ContentType);
+            publicUrl = await _storageService.UploadPublicAsync("public-media", path, stream, contentType);
         }
 
         profile.PhotoUrl = publicUrl;

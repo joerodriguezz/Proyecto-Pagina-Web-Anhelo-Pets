@@ -23,17 +23,7 @@ public class UsersController : ControllerBase
     public async Task<IActionResult> GetAll() => Ok(await _userAdminService.GetAll());
 
     [HttpGet("{id}")]
-    public async Task<IActionResult> GetById(string id)
-    {
-        try
-        {
-            return Ok(await _userAdminService.GetById(id));
-        }
-        catch (ApiException ex) when (ex.StatusCode == 404)
-        {
-            return NotFound(new { message = ex.Message });
-        }
-    }
+    public async Task<IActionResult> GetById(string id) => Ok(await _userAdminService.GetById(id));
 
     [HttpPatch("{id}/status")]
     public async Task<IActionResult> UpdateStatus(string id, [FromBody] UpdateUserStatusDto status)

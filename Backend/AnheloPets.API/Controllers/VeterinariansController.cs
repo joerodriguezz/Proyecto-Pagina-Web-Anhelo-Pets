@@ -22,17 +22,7 @@ public class VeterinariansController : ControllerBase
     public async Task<IActionResult> GetAll() => Ok(await _veterinarianService.GetAll());
 
     [HttpGet("{id}")]
-    public async Task<IActionResult> GetById(string id)
-    {
-        try
-        {
-            return Ok(await _veterinarianService.GetById(id));
-        }
-        catch (ApiException ex) when (ex.StatusCode == 404)
-        {
-            return NotFound(new { message = ex.Message });
-        }
-    }
+    public async Task<IActionResult> GetById(string id) => Ok(await _veterinarianService.GetById(id));
 
     [HttpPost]
     public async Task<IActionResult> Create([FromBody] CreateVeterinarianDto veterinarian)

@@ -22,17 +22,7 @@ public class RolesController : ControllerBase
     public async Task<IActionResult> GetAll() => Ok(await _roleService.GetAll());
 
     [HttpGet("{id:long}")]
-    public async Task<IActionResult> GetById(long id)
-    {
-        try
-        {
-            return Ok(await _roleService.GetById(id));
-        }
-        catch (ApiException ex) when (ex.StatusCode == 404)
-        {
-            return NotFound(new { message = ex.Message });
-        }
-    }
+    public async Task<IActionResult> GetById(long id) => Ok(await _roleService.GetById(id));
 
     [HttpPost]
     public async Task<IActionResult> Create([FromBody] CreateRoleDto role)

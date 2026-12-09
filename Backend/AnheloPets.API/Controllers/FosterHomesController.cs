@@ -11,9 +11,6 @@ namespace AnheloPets.API.Controllers;
 [Authorize(Roles = "Admin")]
 public class FosterHomesController : ControllerBase
 {
-    private static readonly string[] AllowedPhotoTypes = { "image/jpeg", "image/png", "image/webp" };
-    private const long MaxPhotoBytes = 5 * 1024 * 1024;
-
     private readonly IFosterHomeService _fosterHomeService;
     private readonly ISupabaseStorageService _storageService;
 
@@ -27,18 +24,7 @@ public class FosterHomesController : ControllerBase
     public async Task<IActionResult> GetAll() => Ok(await _fosterHomeService.GetAll());
 
     [HttpGet("{id}")]
-    public async Task<IActionResult> GetById(string id)
-    {
-        try
-        {
-            var fosterHome = await _fosterHomeService.GetById(id);
-            return Ok(fosterHome);
-        }
-        catch (ApiException ex) when (ex.StatusCode == 404)
-        {
-            return NotFound(new { message = ex.Message });
-        }
-    }
+    public async Task<IActionResult> GetById(string id) => Ok(await _fosterHomeService.GetById(id));
 
     [HttpPost]
     public async Task<IActionResult> Create([FromBody] FosterHomeDto fosterHome)
@@ -64,30 +50,16 @@ public class FosterHomesController : ControllerBase
     [HttpPost("{id}/photo")]
     public async Task<IActionResult> UploadPhoto(string id, IFormFile file)
     {
-        try
-        {
-            await _fosterHomeService.GetById(id);
-        }
-        catch (ApiException ex) when (ex.StatusCode == 404)
-        {
-            return NotFound(new { message = ex.Message });
-        }
+        await _fosterHomeService.GetById(id);
 
-        if (file == null || file.Length == 0)
-            return BadRequest(new { message = "El archivo es obligatorio." });
+        var (ext, contentType) = await ImageUploadValidator.ValidateAsync(file);
 
-        if (!AllowedPhotoTypes.Contains(file.ContentType))
-            return BadRequest(new { message = "Solo se permiten imágenes JPG, PNG o WEBP." });
-
-        if (file.Length > MaxPhotoBytes)
-            return BadRequest(new { message = "La imagen no puede superar 5MB." });
-
-        var path = $"foster-homes/{id}/{Guid.NewGuid()}{Path.GetExtension(file.FileName)}";
+        var path = $"foster-homes/{id}/{Guid.NewGuid()}{ext}";
 
         string publicUrl;
         using (var stream = file.OpenReadStream())
         {
-            publicUrl = await _storageService.UploadPublicAsync("public-media", path, stream, file.ContentType);
+            publicUrl = await _storageService.UploadPublicAsync("public-media", path, stream, contentType);
         }
 
         await _fosterHomeService.SetPhotoUrl(id, publicUrl);

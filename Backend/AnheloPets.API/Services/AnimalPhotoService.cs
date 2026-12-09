@@ -9,9 +9,6 @@ namespace AnheloPets.API.Services;
 
 public class AnimalPhotoService : IAnimalPhotoService
 {
-    private static readonly string[] AllowedTypes = { "image/jpeg", "image/png", "image/webp" };
-    private const long MaxPhotoBytes = 5 * 1024 * 1024;
-
     private readonly AnheloPetsDbContext _context;
     private readonly ISupabaseStorageService _storageService;
 
@@ -39,29 +36,16 @@ public class AnimalPhotoService : IAnimalPhotoService
             throw new NotFoundException($"No se encontró la mascota con ID {animalId}.");
         }
 
-        if (file == null || file.Length == 0)
-        {
-            throw new BadRequestException("El archivo es obligatorio.");
-        }
-
-        if (!AllowedTypes.Contains(file.ContentType))
-        {
-            throw new BadRequestException("Solo se permiten imágenes JPG, PNG o WEBP.");
-        }
-
-        if (file.Length > MaxPhotoBytes)
-        {
-            throw new BadRequestException("La imagen no puede superar 5MB.");
-        }
+        var (ext, contentType) = await ImageUploadValidator.ValidateAsync(file);
 
         var noPhotosYet = !await _context.AnimalPhotos.AnyAsync(p => p.AnimalId == animalId);
         var makePrimary = isPrimary || noPhotosYet;
 
-        var path = $"animals/{animalId}/{Guid.NewGuid()}{Path.GetExtension(file.FileName)}";
+        var path = $"animals/{animalId}/{Guid.NewGuid()}{ext}";
         string publicUrl;
         using (var stream = file.OpenReadStream())
         {
-            publicUrl = await _storageService.UploadPublicAsync("public-media", path, stream, file.ContentType);
+            publicUrl = await _storageService.UploadPublicAsync("public-media", path, stream, contentType);
         }
 
         if (makePrimary)
