@@ -276,7 +276,7 @@ function showToast(type, message) {
 const filterStatus = ref('Todos')
 const filterType   = ref('Todos')
 const searchQuery  = ref('')
-const STATUS_OPTIONS = ['Disponible', 'En proceso', 'Adoptada', 'Inactiva']
+const STATUS_OPTIONS = ['En rescate', 'Disponible', 'En proceso', 'Adoptada', 'Inactiva']
 const STATUS_TABS    = ['Todos', 'En rescate', 'Disponible', 'En proceso', 'Adoptada', 'Inactiva']
 const TYPE_TABS      = ['Todos', 'Perro', 'Gato']
 
@@ -1237,13 +1237,20 @@ const expedienteTimeline = computed(() => {
                   <span class="donor-mail">{{ p.breed }}</span>
                 </td>
                 <td><span class="type-chip">{{ p.type }}</span></td>
-                <td><span class="estado-badge" :class="statusBadgeClass(p.status)">{{ p.status }}</span></td>
+                <td>
+                  <button type="button" class="estado-badge estado-badge--btn" :class="statusBadgeClass(p.status)" @click="openStatusModal(p)" title="Cambiar estado">
+                    {{ p.status }}
+                  </button>
+                </td>
                 <td><span class="fecha-text">{{ getNombreCasaCuna(p) }}</span></td>
                 <td>
                   <!-- Botones de acción — mismo tamaño, mismo componente base (icon-only) -->
                   <div class="action-group">
                     <button class="icon-only icon-only--ver" @click="openView(p)" data-tooltip="Ver mascota">
                       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                    </button>
+                    <button class="icon-only icon-only--estado" @click="openStatusModal(p)" data-tooltip="Cambiar estado">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
                     </button>
                     <button class="icon-only icon-only--editar" @click="openEdit(p)" data-tooltip="Editar">
                       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4z"/></svg>
