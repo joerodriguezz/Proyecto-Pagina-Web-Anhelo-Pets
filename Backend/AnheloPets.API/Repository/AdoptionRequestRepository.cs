@@ -39,9 +39,11 @@ public class AdoptionRequestRepository
         if (string.IsNullOrWhiteSpace(dto.AnimalId))
             throw new BadRequestException("La mascota es obligatoria.");
 
-        var animalExists = await _context.Animals.AnyAsync(a => a.AnimalId == dto.AnimalId);
-        if (!animalExists)
+        var animal = await _context.Animals.FindAsync(dto.AnimalId);
+        if (animal == null)
             throw new NotFoundException("La mascota indicada no existe.");
+        if (animal.AnimalStatus is not ("Disponible" or "En proceso"))
+            throw new BadRequestException("Esta mascota no está disponible para adopción.");
 
         var duplicate = await _context.AdoptionRequests
             .AnyAsync(r => r.UserId == userId && r.AnimalId == dto.AnimalId);
@@ -100,6 +102,9 @@ public class AdoptionRequestRepository
 
         var request = await _context.AdoptionRequests.FindAsync(id);
         if (request == null) return null;
+
+        if (request.ValidationStatus is "Aprobada" or "Rechazada")
+            throw new BadRequestException($"La solicitud ya fue {request.ValidationStatus.ToLowerInvariant()} y no puede modificarse.");
 
         var animal = await _context.Animals.FindAsync(request.AnimalId);
         var actor = string.IsNullOrWhiteSpace(dto.ModifiedBy) ? "admin" : dto.ModifiedBy;

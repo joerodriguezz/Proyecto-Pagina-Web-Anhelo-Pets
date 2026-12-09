@@ -73,6 +73,16 @@ public class VolunteerRepository
 
         var volunteer = await _context.Volunteers.FirstOrDefaultAsync(v => v.UserId == userId);
 
+        if (volunteer != null && volunteer.ValidationStatus is "Pendiente" or "Aprobado")
+        {
+            throw new ApiException(
+                volunteer.ValidationStatus == "Aprobado"
+                    ? "Ya eres voluntario aprobado."
+                    : "Ya tienes una solicitud de voluntariado pendiente de revisión.",
+                409,
+                "VOLUNTEER_APPLICATION_EXISTS");
+        }
+
         if (volunteer == null)
         {
             volunteer = new Volunteer

@@ -1,3 +1,5 @@
+using System.ComponentModel.DataAnnotations;
+
 namespace AnheloPets.API.DTOs;
 
 public class DonationDto
@@ -18,12 +20,24 @@ public class DonationDto
 
 public class SubmitDonationDto
 {
+    [Required(ErrorMessage = "El nombre del donante es obligatorio.")]
     public string DonorName { get; set; } = string.Empty;
+
+    [Required(ErrorMessage = "El correo es obligatorio.")]
+    [EmailAddress(ErrorMessage = "El formato del correo no es válido.")]
     public string Email { get; set; } = string.Empty;
+
     public string Phone { get; set; } = string.Empty;
+
+    [Required(ErrorMessage = "El método de donación es obligatorio.")]
     public string Method { get; set; } = string.Empty;
+
+    [Required(ErrorMessage = "La moneda es obligatoria.")]
     public string Currency { get; set; } = string.Empty;
+
+    [Range(1, double.MaxValue, ErrorMessage = "El monto debe ser mayor a 0.")]
     public decimal Amount { get; set; }
+
     public DateOnly DonatedAt { get; set; }
     public string? Message { get; set; }
     public string ProofFile { get; set; } = string.Empty;

@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using AnheloPets.API.DTOs;
 using AnheloPets.API.Services;
 
@@ -29,6 +30,7 @@ public class DonationsController : ControllerBase
     }
 
     [AllowAnonymous]
+    [EnableRateLimiting("donations")]
     [HttpPost]
     public async Task<IActionResult> Create([FromBody] SubmitDonationDto donation)
     {
