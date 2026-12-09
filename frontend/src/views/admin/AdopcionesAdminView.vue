@@ -1,6 +1,7 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { usePetsStore } from '../../stores/usePetsStore'
+import { useAutoRefresh } from '../../composables/useAutoRefresh'
 import {
   getAdoptionRequests,
   updateAdoptionRequestStatus,
@@ -47,6 +48,13 @@ onMounted(() => {
   cargarSolicitudes()
   if (store.pets.length === 0) store.fetchPets({ status: 'Todos' })
 })
+
+useAutoRefresh(async () => {
+  if (showDetailModal.value) return
+  const { data } = await getAdoptionRequests()
+  solicitudes.value = (data || []).map(mapAdoptionRequestDtoToRow)
+  await store.fetchPets({ status: 'Todos' }, { silent: true })
+}, 30000)
 
 // ─── Helpers de fecha ────────────────────────────────────────────────────────
 function parseDate(fechaStr) {

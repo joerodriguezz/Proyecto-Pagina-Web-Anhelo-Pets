@@ -3,6 +3,7 @@ import { ref, computed, onMounted } from 'vue'
 import Icon from '../../components/Icon.vue'
 import { usePetsStore } from '../../stores/usePetsStore'
 import { useRescuesStore } from '../../stores/useRescuesStore'
+import { useAutoRefresh } from '../../composables/useAutoRefresh'
 import { createAnimals, uploadAnimalPhoto, getAnimalPhotos, deleteAnimalPhoto } from '../../services/petServices.js'
 import { getFosterHomes, createFosterHome } from '../../services/fosterHomeServices'
 import { getActivePlacementByAnimal, createFosterPlacement, endFosterPlacement, getAllFosterPlacements } from '../../services/fosterPlacementServices'
@@ -22,6 +23,15 @@ onMounted(() => {
   // fetch nunca se disparaba si esta vista se abría antes que Rescates.
   if (!rescuesStore.loaded.value) rescuesStore.fetchRescues()
 })
+
+useAutoRefresh(async () => {
+  if (showForm.value) return
+  await Promise.all([
+    store.fetchPets({ status: 'Todos' }, { silent: true }),
+    cargarPlacementsActivos(),
+    rescuesStore.fetchRescues(),
+  ])
+}, 30000)
 
 // ─────────────────────────────────────────────
 // Casas cuna

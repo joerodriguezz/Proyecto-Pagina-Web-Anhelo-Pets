@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import NavBar from '../components/NavBar.vue'
 import FooterBar from '../components/FooterBar.vue'
 import { getAnimals, mapDtoToPet } from '../services/petServices.js'
+import { useAutoRefresh } from '../composables/useAutoRefresh'
 
 const router = useRouter()
 
@@ -43,24 +44,30 @@ function buildQueryParams() {
   return { status: 'Todos' }
 }
 
-async function loadAnimals() {
-  isLoading.value = true
-  error.value = ''
+async function loadAnimals({ silent = false } = {}) {
+  if (!silent) {
+    isLoading.value = true
+    error.value = ''
+  }
 
   try {
     const response = await getAnimals(buildQueryParams())
     const todas = (response.data || []).map(mapDtoToPet)
     pets.value = todas.filter(pet => PUBLIC_STATUSES.includes(pet.status))
+    error.value = ''
   } catch (err) {
     console.error('Error cargando mascotas:', err)
-    error.value = 'No se pudieron cargar las mascotas.'
-    pets.value = []
+    if (!silent) {
+      error.value = 'No se pudieron cargar las mascotas.'
+      pets.value = []
+    }
   } finally {
-    isLoading.value = false
+    if (!silent) isLoading.value = false
   }
 }
 
-onMounted(loadAnimals)
+onMounted(() => loadAnimals())
+useAutoRefresh(() => loadAnimals({ silent: true }), 30000)
 
 const statusColor = status => ({
   'Disponible': 'badge-green',

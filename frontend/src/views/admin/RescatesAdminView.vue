@@ -2,6 +2,7 @@
 import { ref, computed, watch, onMounted, nextTick } from 'vue'
 import { ubicacionesCR } from '../../data/ubicaciones'
 import { usePetsStore } from '../../stores/usePetsStore'
+import { useAutoRefresh } from '../../composables/useAutoRefresh'
 import { getRescues, createRescue, updateRescue, closeRescue } from '../../services/rescueServices'
 import { getVolunteers, createApprovedVolunteer } from '../../services/volunteerServices'
 import { getFosterHomes, createFosterHome } from '../../services/fosterHomeServices'
@@ -19,6 +20,16 @@ onMounted(async () => {
   ])
   await cargarRescates()
 })
+
+useAutoRefresh(async () => {
+  if (showForm.value) return
+  await Promise.all([
+    petsStore.fetchPets({ status: 'Todos' }, { silent: true }),
+    cargarVoluntarios(),
+    cargarCasasCuna(),
+  ])
+  await cargarRescates()
+}, 30000)
 
 /* ─── Estado principal ──────────────────────────────────── */
 const rescates = ref([])

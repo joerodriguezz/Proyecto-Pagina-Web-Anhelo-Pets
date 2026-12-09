@@ -6,15 +6,15 @@ export const usePetsStore = defineStore('pets', () => {
   const pets = ref([])
   const isLoading = ref(false)
 
-  async function fetchPets(params = {}) {
-    isLoading.value = true
+  async function fetchPets(params = {}, { silent = false } = {}) {
+    if (!silent) isLoading.value = true
     try {
       const response = await getAnimals(params)
       pets.value = (response.data || []).map(mapDtoToPet)
     } catch {
-      pets.value = []
+      if (!silent) pets.value = []
     } finally {
-      isLoading.value = false
+      if (!silent) isLoading.value = false
     }
   }
 
