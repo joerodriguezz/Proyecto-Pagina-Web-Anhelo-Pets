@@ -92,7 +92,7 @@ public class AnimalsController : ControllerBase
     [HttpPatch("{id}/photos/{photoId:long}/primary")]
     public async Task<IActionResult> SetPrimaryPhoto(string id, long photoId)
     {
-        var updated = await _animalPhotoService.SetPrimary(photoId);
+        var updated = await _animalPhotoService.SetPrimary(id, photoId);
         return Ok(updated);
     }
 
@@ -100,7 +100,7 @@ public class AnimalsController : ControllerBase
     [HttpDelete("{id}/photos/{photoId:long}")]
     public async Task<IActionResult> DeletePhoto(string id, long photoId)
     {
-        await _animalPhotoService.Delete(photoId);
+        await _animalPhotoService.Delete(id, photoId);
         return NoContent();
     }
 }

@@ -1,14 +1,26 @@
+using System.ComponentModel.DataAnnotations;
+
 namespace AnheloPets.API.DTOs;
 
 public class RegisterUserDto
 {
     public string Username { get; set; } = string.Empty;
+
+    [Required(ErrorMessage = "El correo es obligatorio.")]
+    [EmailAddress(ErrorMessage = "El formato del correo no es válido.")]
     public string Email { get; set; } = string.Empty;
+
     public string PhonePrimary { get; set; } = string.Empty;
     public string NationalId { get; set; } = string.Empty;
     public string Nationality { get; set; } = string.Empty;
+
+    [Required(ErrorMessage = "La contraseña es obligatoria.")]
+    [MinLength(8, ErrorMessage = "La contraseña debe tener al menos 8 caracteres.")]
     public string Password { get; set; } = string.Empty;
+
+    [Required(ErrorMessage = "El nombre es obligatorio.")]
     public string FirstName { get; set; } = string.Empty;
+
     public string? LastName { get; set; } = string.Empty;
 }
 

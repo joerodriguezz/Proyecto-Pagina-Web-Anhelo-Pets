@@ -89,10 +89,11 @@ public class AnimalPhotoService : IAnimalPhotoService
         return ToDto(photo);
     }
 
-    public async Task<AnimalPhotoDto> SetPrimary(long photoId)
+    public async Task<AnimalPhotoDto> SetPrimary(string animalId, long photoId)
     {
-        var photo = await _context.AnimalPhotos.FindAsync(photoId)
-            ?? throw new NotFoundException($"No se encontró la foto con ID {photoId}.");
+        var photo = await _context.AnimalPhotos
+            .FirstOrDefaultAsync(p => p.AnimalPhotoId == photoId && p.AnimalId == animalId)
+            ?? throw new NotFoundException($"No se encontró la foto con ID {photoId} para la mascota {animalId}.");
 
         await ClearPrimary(photo.AnimalId);
 
@@ -103,10 +104,11 @@ public class AnimalPhotoService : IAnimalPhotoService
         return ToDto(photo);
     }
 
-    public async Task Delete(long photoId)
+    public async Task Delete(string animalId, long photoId)
     {
-        var photo = await _context.AnimalPhotos.FindAsync(photoId)
-            ?? throw new NotFoundException($"No se encontró la foto con ID {photoId}.");
+        var photo = await _context.AnimalPhotos
+            .FirstOrDefaultAsync(p => p.AnimalPhotoId == photoId && p.AnimalId == animalId)
+            ?? throw new NotFoundException($"No se encontró la foto con ID {photoId} para la mascota {animalId}.");
 
         _context.AnimalPhotos.Remove(photo);
         await _context.SaveChangesAsync();
@@ -125,10 +127,13 @@ public class AnimalPhotoService : IAnimalPhotoService
             .Where(p => p.AnimalId == animalId && p.IsPrimary)
             .ToListAsync();
 
+        if (currentPrimary.Count == 0) return;
+
         foreach (var p in currentPrimary)
         {
             p.IsPrimary = false;
         }
+        await _context.SaveChangesAsync();
     }
 
     private static string? ExtractPath(string publicUrl)

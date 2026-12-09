@@ -80,7 +80,17 @@ public class VeterinarianRepository
                 CreatedBy = dto.CreatedBy,
             };
 
+            var contacts = new UserContacts
+            {
+                UserId = user.UserId!,
+                Email = dto.Email?.Trim() ?? string.Empty,
+                PhonePrimary = string.Empty,
+                CreatedAt = DateTime.UtcNow,
+                CreatedBy = dto.CreatedBy,
+            };
+
             _context.UserProfiles.Add(profile);
+            _context.UserContacts.Add(contacts);
             _context.Volunteers.Add(volunteer);
             await _context.SaveChangesAsync();
 

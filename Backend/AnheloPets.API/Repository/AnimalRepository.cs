@@ -15,37 +15,29 @@ public class AnimalRepository
         _context = context;
     }
 
-    public async Task<GetResponse> Create (AnimalDto dto)
+    public async Task<GetResponse> Create(AnimalDto dto)
     {
-        try
+        Animal entidad = new Animal
         {
-            Animal entidad = new Animal
-            {
-                Species = dto.Species,
-                Breed = dto.Breed,
-                AnimalName = dto.AnimalName,
-                AnimalStatus = dto.AnimalStatus,
-                HealthStatus = dto.HealthStatus,
-                Gender = dto.Sex?.FirstOrDefault() ?? char.MinValue,
-                Size = dto.Size,
-                Personality = dto.Personality,
-                Description = dto.Description,
-                DateOfBirth = ComputeBirthDate(dto),
-            };
+            Species = dto.Species,
+            Breed = dto.Breed,
+            AnimalName = dto.AnimalName,
+            AnimalStatus = string.IsNullOrWhiteSpace(dto.AnimalStatus) ? "Disponible" : dto.AnimalStatus,
+            HealthStatus = string.IsNullOrWhiteSpace(dto.HealthStatus) ? "Pendiente" : dto.HealthStatus,
+            Gender = dto.Sex?.FirstOrDefault() ?? char.MinValue,
+            Size = dto.Size,
+            Personality = dto.Personality,
+            Description = dto.Description,
+            DateOfBirth = ComputeBirthDate(dto),
+        };
 
-            _context.Add(entidad);
-            await _context.SaveChangesAsync();
-            return new GetResponse
-            {
-                message = "Animal created successfully",
-                id = entidad.AnimalId ??  string.Empty
-            };
-        }
-        catch (Exception e)
+        _context.Add(entidad);
+        await _context.SaveChangesAsync();
+        return new GetResponse
         {
-            throw new ApiException(e.Message, e);
-        }
-        
+            message = "Animal created successfully",
+            id = entidad.AnimalId ?? string.Empty
+        };
     }
 
     public async Task<AnimalDto?> Update(string id, AnimalDto dto)

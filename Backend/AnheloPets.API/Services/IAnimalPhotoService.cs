@@ -7,6 +7,6 @@ public interface IAnimalPhotoService
 {
     Task<List<AnimalPhotoDto>> GetByAnimalId(string animalId);
     Task<AnimalPhotoDto> Upload(string animalId, IFormFile file, bool isPrimary);
-    Task<AnimalPhotoDto> SetPrimary(long photoId);
-    Task Delete(long photoId);
+    Task<AnimalPhotoDto> SetPrimary(string animalId, long photoId);
+    Task Delete(string animalId, long photoId);
 }

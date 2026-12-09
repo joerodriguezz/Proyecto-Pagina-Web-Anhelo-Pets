@@ -36,10 +36,11 @@ public class AuthRepository
         await using var transaction = await _context.Database.BeginTransactionAsync();
         try
         {
+            var uniqueUsername = await BuildUniqueUsername(dto.Username);
             // Se guarda en la tabla de users
             User user = new User
             {
-                Username = dto.Username,
+                Username = uniqueUsername,
                 PasswordHash = dto.Password
             };
 
@@ -83,6 +84,20 @@ public class AuthRepository
             await transaction.RollbackAsync();
             throw;
         }
+    }
+
+    private async Task<string> BuildUniqueUsername(string baseUsername)
+    {
+        var candidate = string.IsNullOrWhiteSpace(baseUsername) ? "usuario" : baseUsername.Trim();
+        if (candidate.Length > 80) candidate = candidate[..80];
+
+        var unique = candidate;
+        var suffix = 1;
+        while (await _context.Users.AnyAsync(u => u.Username == unique))
+        {
+            unique = $"{candidate}-{suffix++}";
+        }
+        return unique;
     }
 
 
