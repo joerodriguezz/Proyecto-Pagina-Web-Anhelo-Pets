@@ -103,7 +103,7 @@ function mapVoluntario(d) {
     canton:    d.town ?? '',
     distrito:  d.district ?? '',
   }
-  const estado = d.active === false
+  const estado = (d.validationStatus === 'Aprobado' && d.active === false)
     ? 'Inactivo'
     : (ESTADO_DB_A_VISTA[d.validationStatus] ?? d.validationStatus ?? d.status ?? d.estado ?? 'Pendiente')
   const solicitudVoluntario = {
