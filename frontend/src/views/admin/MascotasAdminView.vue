@@ -520,8 +520,16 @@ async function openEdit(pet) {
   try {
     const { data: activa } = await getActivePlacementByAnimal(pet.id)
     placementActivo.value = activa || null
-    formData.value.casaCunaId = activa?.fosterHomeId || ''
-    formData.value.casaCunaNombre = activa?.fosterHomeName || ''
+    if (activa?.fosterHomeId) {
+      formData.value.casaCunaId = activa.fosterHomeId
+      formData.value.casaCunaNombre = activa.fosterHomeName || ''
+    } else {
+      const rescateConCasa = rescuesStore.rescates.value
+        .filter(r => r.mascotaId === pet.id && r.fosterHomeId)
+        .sort((a, b) => String(b.fechaRescate || '').localeCompare(String(a.fechaRescate || '')))[0]
+      formData.value.casaCunaId = rescateConCasa?.fosterHomeId || ''
+      formData.value.casaCunaNombre = rescateConCasa?.fosterHomeName || ''
+    }
   } catch (err) {
     console.error('Error al cargar la casa cuna asignada:', err)
     placementActivo.value = null
@@ -626,7 +634,11 @@ function openRequests(pet) {
 // ─────────────────────────────────────────────
 function getNombreCasaCuna(pet) {
   const activa = placementsPorMascota.value[pet?.id]
-  if (activa) return activa.fosterHomeName || 'Sin asignar'
+  if (activa?.fosterHomeName) return activa.fosterHomeName
+  const rescateConCasa = rescuesStore.rescates.value
+    .filter(r => r.mascotaId === pet?.id && r.fosterHomeName)
+    .sort((a, b) => String(b.fechaRescate || '').localeCompare(String(a.fechaRescate || '')))[0]
+  if (rescateConCasa) return rescateConCasa.fosterHomeName
   return 'Sin asignar'
 }
 

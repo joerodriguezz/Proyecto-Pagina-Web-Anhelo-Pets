@@ -69,6 +69,7 @@ public class RescueRepository
         var status = string.IsNullOrWhiteSpace(dto.Status) ? "Activo" : dto.Status;
         ValidateRescue(rescueDate, status);
 
+        var actor = string.IsNullOrWhiteSpace(dto.CreatedBy) ? "api" : dto.CreatedBy;
         var entity = new RescueRecord
         {
             AnimalId = dto.AnimalId,
@@ -79,10 +80,15 @@ public class RescueRepository
             FosterHomeId = dto.FosterHomeId,
             VolunteerId = dto.VolunteerId,
             CreatedAt = DateTime.UtcNow,
-            CreatedBy = string.IsNullOrWhiteSpace(dto.CreatedBy) ? "api" : dto.CreatedBy,
+            CreatedBy = actor,
         };
 
         _context.RescueRecords.Add(entity);
+        if (status == "Activo" && !string.IsNullOrWhiteSpace(dto.AnimalId) && !string.IsNullOrWhiteSpace(dto.FosterHomeId))
+        {
+            await SyncFosterPlacementAsync(dto.AnimalId, dto.FosterHomeId, rescueDate, actor);
+        }
+
         try
         {
             await _context.SaveChangesAsync();
@@ -104,6 +110,7 @@ public class RescueRepository
         var status = string.IsNullOrWhiteSpace(dto.Status) ? entity.Status : dto.Status;
         ValidateRescue(rescueDate, status);
 
+        var actor = string.IsNullOrWhiteSpace(dto.ModifiedBy) ? "api" : dto.ModifiedBy;
         entity.AnimalId = dto.AnimalId;
         entity.RescueDate = rescueDate;
         entity.Location = dto.Ubicacion;
@@ -112,7 +119,12 @@ public class RescueRepository
         entity.FosterHomeId = dto.FosterHomeId;
         entity.VolunteerId = dto.VolunteerId;
         entity.ModifiedAt = DateTime.UtcNow;
-        entity.ModifiedBy = string.IsNullOrWhiteSpace(dto.ModifiedBy) ? "api" : dto.ModifiedBy;
+        entity.ModifiedBy = actor;
+
+        if (status == "Activo" && !string.IsNullOrWhiteSpace(dto.AnimalId) && !string.IsNullOrWhiteSpace(dto.FosterHomeId))
+        {
+            await SyncFosterPlacementAsync(dto.AnimalId, dto.FosterHomeId, rescueDate, actor);
+        }
 
         try
         {
@@ -124,6 +136,32 @@ public class RescueRepository
         }
 
         return await GetById(id);
+    }
+
+    private async Task SyncFosterPlacementAsync(string animalId, string fosterHomeId, DateOnly startDate, string actor)
+    {
+        var active = await _context.AnimalFosterPlacements
+            .Where(p => p.AnimalId == animalId && p.EndDate == null)
+            .ToListAsync();
+
+        if (active.Any(p => p.FosterHomeId == fosterHomeId)) return;
+
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        foreach (var prev in active)
+        {
+            prev.EndDate = today < prev.StartDate ? prev.StartDate : today;
+            prev.ModifiedAt = DateTime.UtcNow;
+            prev.ModifiedBy = actor;
+        }
+
+        _context.AnimalFosterPlacements.Add(new AnimalFosterPlacement
+        {
+            AnimalId = animalId,
+            FosterHomeId = fosterHomeId,
+            StartDate = startDate,
+            CreatedAt = DateTime.UtcNow,
+            CreatedBy = actor,
+        });
     }
 
     private static void ValidateRescue(DateOnly rescueDate, string status)
