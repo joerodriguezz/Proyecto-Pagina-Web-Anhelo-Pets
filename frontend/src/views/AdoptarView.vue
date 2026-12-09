@@ -219,21 +219,27 @@ function cargarUsuarioDesdeSesion() {
 
 watch(() => authStore.user, cargarUsuarioDesdeSesion)
 
-onMounted(() => {
+onMounted(async () => {
 
   cargarUsuarioDesdeSesion()
 
   if (route.query.name) {
-
-    selectedPet.value =
-      route.query.name
-
+    selectedPet.value = route.query.name
   }
 
   document.addEventListener(
     'click',
     handleClickOutside
   )
+
+  if (store.pets.length === 0) {
+    await store.fetchPets({ status: 'Todos' })
+  }
+
+  if (!selectedPet.value && route.params.id) {
+    const pet = store.pets.find(p => String(p.id) === String(route.params.id))
+    if (pet) selectedPet.value = pet.name
+  }
 
 })
 

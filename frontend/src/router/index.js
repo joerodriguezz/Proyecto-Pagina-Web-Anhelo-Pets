@@ -4,8 +4,8 @@ import {
 } from 'vue-router'
 
 import HomeView from '../views/HomeView.vue'
-import { isLoggedIn, clearToken } from '../utils/tokenStorage'
-import { getCurrentUser } from '../services/authServices'
+import { isLoggedIn } from '../utils/tokenStorage'
+import { useAuthStore } from '../stores/useAuthStore'
 
 
 const routes = [
@@ -227,10 +227,8 @@ router.afterEach(() => {
    PROTEGER RUTAS
 ───────────────────────────── */
 
-const rutasProtegidas = ['/perfil', '/mis-adopciones']
-
 router.beforeEach(async (to, from, next) => {
-  const requiresAuth = to.path.startsWith('/adoptar') || rutasProtegidas.includes(to.path)
+  const requiresAuth = to.path.startsWith('/adoptar')
   const requiresAdmin = to.path.startsWith('/admin')
 
   if (!requiresAuth && !requiresAdmin) {
@@ -241,16 +239,20 @@ router.beforeEach(async (to, from, next) => {
     return next('/login')
   }
 
-  try {
-    const user = await getCurrentUser()
-    if (requiresAdmin && !user.roles?.includes('Admin')) {
-      return next('/')
-    }
-    next()
-  } catch {
-    clearToken()
-    next('/login')
+  const authStore = useAuthStore()
+  if (!authStore.isReady) {
+    await authStore.init()
   }
+
+  if (!authStore.user) {
+    return next('/login')
+  }
+
+  if (requiresAdmin && !authStore.isAdmin) {
+    return next('/')
+  }
+
+  next()
 })
 
 export default router

@@ -17,9 +17,11 @@ import {
   phoneCodesList
 } from '../data/paises'
 
-import { register, isEmailAvailable } from '../services/authServices'
+import { isEmailAvailable } from '../services/authServices'
+import { useAuthStore } from '../stores/useAuthStore'
 
 const router = useRouter()
+const authStore = useAuthStore()
 
 /* ─────────────────────────────
    EMAILJS CONFIG
@@ -142,6 +144,17 @@ async function enviarCorreoVerificacion(codigo) {
 
 async function verificarCodigo() {
   errorVerificacion.value = ''
+
+  if (!codigoIngresado.value.trim()) {
+    errorVerificacion.value = 'Ingresa el código de verificación que enviamos a tu correo.'
+    return
+  }
+
+  if (codigoIngresado.value.trim() !== codigoGenerado.value) {
+    errorVerificacion.value = 'El código ingresado es incorrecto. Verifica e intenta de nuevo.'
+    return
+  }
+
   verificandoCodigo.value = true
 
   try {
@@ -153,7 +166,7 @@ async function verificarCodigo() {
       nationality: countrySearch.value,
       password: password.value
     }
-    await register(user)
+    await authStore.register(user)
     success.value = true
   } catch (err) {
     console.error(err)
@@ -184,16 +197,8 @@ async function reenviarCodigo() {
 
     await enviarCorreoVerificacion(nuevoCodigo)
   } catch (err) {
-
-  console.error('ERROR COMPLETO EMAILJS:', err)
-
-  alert(
-    JSON.stringify(err)
-  )
-
-  error.value =
-    'No se pudo enviar el código de verificación.'
-
+    console.error('ERROR COMPLETO EMAILJS:', err)
+    errorVerificacion.value = 'No se pudo reenviar el código de verificación. Intenta de nuevo.'
   } finally {
     // Esperar 30 segundos antes de permitir otro reenvío
     setTimeout(() => {

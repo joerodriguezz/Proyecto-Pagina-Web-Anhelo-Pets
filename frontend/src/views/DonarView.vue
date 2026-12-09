@@ -52,9 +52,9 @@
             <p>La forma más sencilla de ayudarnos desde Costa Rica.</p>
           </div>
           <div class="sinpe-bottom">
-            <div class="sinpe-number">+506 8840 334</div>
+            <div class="sinpe-number">+506 8840-3334</div>
             <div class="sinpe-holder">Shirley Valverde Aguilar</div>
-            <button class="copy-btn" :class="{ copied: copiedId === 'sinpe' }" @click="copyToClipboard('+50688840334', 'sinpe')">
+            <button class="copy-btn" :class="{ copied: copiedId === 'sinpe' }" @click="copyToClipboard('+50688403334', 'sinpe')">
               {{ copiedId === 'sinpe' ? '✓ Copiado' : 'Copiar número' }}
             </button>
           </div>
