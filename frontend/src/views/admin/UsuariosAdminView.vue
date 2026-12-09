@@ -134,9 +134,11 @@ async function setEstadoUsuario(activo) {
   cerrarModal()
 }
 
+let toastTimer = null
 function mostrarToast(texto, tipo = 'exito') {
+  clearTimeout(toastTimer)
   toast.value = { visible: true, tipo, texto }
-  setTimeout(() => { toast.value.visible = false }, 3000)
+  toastTimer = setTimeout(() => { toast.value.visible = false }, 3000)
 }
 
 function iniciales(nombre = '') {

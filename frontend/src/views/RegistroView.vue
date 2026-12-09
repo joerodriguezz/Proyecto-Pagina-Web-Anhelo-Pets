@@ -238,6 +238,7 @@ function selectCountry(country) {
 ───────────────────────────── */
 
 const dropdownContainer      = ref(null)
+const countryContainer       = ref(null)
 const showCodeDropdown       = ref(false)
 const codeSearchQuery        = ref('')
 const selectedCountryObject  = ref({ name: 'Costa Rica', code: '+506' })
@@ -265,7 +266,12 @@ function handleClickOutside(event) {
     dropdownContainer.value &&
     !dropdownContainer.value.contains(event.target)
   ) {
-    showCodeDropdown.value    = false
+    showCodeDropdown.value = false
+  }
+  if (
+    countryContainer.value &&
+    !countryContainer.value.contains(event.target)
+  ) {
     showCountryDropdown.value = false
   }
 }
@@ -452,7 +458,7 @@ async function crearCuenta() {
             <!-- PAÍS -->
             <div class="input-group">
               <label>País <span class="req-mark">*</span></label>
-              <div class="autocomplete-wrapper">
+              <div class="autocomplete-wrapper" ref="countryContainer">
                 <input
                   v-model="countrySearch"
                   class="custom-input"

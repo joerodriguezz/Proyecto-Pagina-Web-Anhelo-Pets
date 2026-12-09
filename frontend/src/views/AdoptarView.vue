@@ -26,6 +26,7 @@ const submitted = ref(false)
 const showTermsModal = ref(false)
 
 const dropdownContainer = ref(null)
+const countryContainer = ref(null)
 
 const usuarioActual = ref(null)
 
@@ -142,16 +143,18 @@ function selectPhoneCode(item) {
 }
 
 function handleClickOutside(event) {
-
   if (
     dropdownContainer.value &&
     !dropdownContainer.value.contains(event.target)
   ) {
-
     showCodeDropdown.value = false
-
   }
-
+  if (
+    countryContainer.value &&
+    !countryContainer.value.contains(event.target)
+  ) {
+    showCountryDropdown.value = false
+  }
 }
 
 /* ---------------- FORMULARIO ---------------- */
@@ -571,7 +574,7 @@ function goBack() {
 
               <div v-if="livesInCostaRica === 'no'" class="dynamic-field">
                 <label class="form-label">País <span class="req">*</span></label>
-                <div class="autocomplete-wrapper">
+                <div class="autocomplete-wrapper" ref="countryContainer">
                   <input
                     class="form-input"
                     v-model="countrySearch"

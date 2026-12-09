@@ -289,7 +289,7 @@ function inicialesDonante(nombre) {
 </script>
 
 <template>
-  <div class="view-container" @click.self="closeCal">
+  <div class="view-container" @click="closeCal">
 
     <!-- CABECERA -->
     <header class="page-header">

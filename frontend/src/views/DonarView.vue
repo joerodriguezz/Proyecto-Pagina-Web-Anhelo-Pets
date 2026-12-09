@@ -656,6 +656,10 @@ function procesarArchivo(file) {
     errores.comprobante = 'Formato no válido. Usa JPG, PNG, WEBP o PDF.'
     return
   }
+  if (file.size > 5 * 1024 * 1024) {
+    errores.comprobante = 'El archivo supera el límite de 5 MB.'
+    return
+  }
   delete errores.comprobante
   archivoNombre.value = file.name
   archivoTamano.value = formatBytes(file.size)
@@ -665,6 +669,10 @@ function procesarArchivo(file) {
   reader.onload = (ev) => {
     archivoBase64.value = ev.target.result
     previewUrl.value = esPDF.value ? '' : ev.target.result
+  }
+  reader.onerror = () => {
+    errores.comprobante = 'No se pudo leer el archivo seleccionado.'
+    removerArchivo()
   }
   reader.readAsDataURL(file)
 }
