@@ -535,7 +535,7 @@ async function openEdit(pet) {
       formData.value.casaCunaNombre = activa.fosterHomeName || ''
     } else {
       const rescateConCasa = rescuesStore.rescates.value
-        .filter(r => r.mascotaId === pet.id && r.fosterHomeId)
+        .filter(r => r.animalId === pet.id && r.fosterHomeId)
         .sort((a, b) => String(b.fechaRescate || '').localeCompare(String(a.fechaRescate || '')))[0]
       formData.value.casaCunaId = rescateConCasa?.fosterHomeId || ''
       formData.value.casaCunaNombre = rescateConCasa?.fosterHomeName || ''
@@ -564,10 +564,27 @@ function closeForm() {
 // ─────────────────────────────────────────────
 // Ver mascota (solo lectura)
 // ─────────────────────────────────────────────
-function openView(pet) {
-  viewTarget.value    = pet
+async function openView(pet) {
+  viewTarget.value    = { ...pet, images: [...(pet.images || [])] }
   expedienteTab.value = 'general'
   showViewModal.value = true
+
+  try {
+    const { data: fotos } = await getAnimalPhotos(pet.id)
+    if (Array.isArray(fotos) && fotos.length > 0 && viewTarget.value?.id === pet.id) {
+      viewTarget.value = {
+        ...viewTarget.value,
+        images: fotos.map(f => ({
+          id: f.animalPhotoId,
+          preview: f.photoUrl,
+          name: f.description || '',
+          isPrimary: f.isPrimary,
+        })),
+      }
+    }
+  } catch (err) {
+    console.error('Error al cargar la galería en vista previa:', err)
+  }
 }
 
 // ─────────────────────────────────────────────
@@ -646,7 +663,7 @@ function getNombreCasaCuna(pet) {
   const activa = placementsPorMascota.value[pet?.id]
   if (activa?.fosterHomeName) return activa.fosterHomeName
   const rescateConCasa = rescuesStore.rescates.value
-    .filter(r => r.mascotaId === pet?.id && r.fosterHomeName)
+    .filter(r => r.animalId === pet?.id && r.fosterHomeName)
     .sort((a, b) => String(b.fechaRescate || '').localeCompare(String(a.fechaRescate || '')))[0]
   if (rescateConCasa) return rescateConCasa.fosterHomeName
   return 'Sin asignar'
