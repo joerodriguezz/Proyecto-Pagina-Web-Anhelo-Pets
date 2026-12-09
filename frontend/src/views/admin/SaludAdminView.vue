@@ -384,6 +384,7 @@ async function confirmarGuardar() {
     // El backend exige "treatment" no vacío (NOT NULL en la BD) incluso
     // para un historial que no es en sí un tratamiento.
     treatment: form.value.observaciones_h?.trim() || 'Sin tratamiento asociado',
+    recordType: 'historial',
     notes: serializarNotas({
       tipo: 'historial',
       vet: form.value.vet,
@@ -401,6 +402,7 @@ async function confirmarGuardar() {
     veterinarianId: vetIdVacuna,
     diagnosis: `Vacuna: ${form.value.tipoVacuna}`,
     treatment: form.value.tipoVacuna,
+    recordType: 'vacuna',
     notes: serializarNotas({
       tipo: 'vacuna',
       tipoVacuna: form.value.tipoVacuna,
@@ -416,6 +418,7 @@ async function confirmarGuardar() {
     veterinarianId: vetIdTratamiento,
     diagnosis: `Tratamiento: ${form.value.tipoTratamiento}`,
     treatment: form.value.medicamento?.trim() || form.value.tipoTratamiento,
+    recordType: 'tratamiento',
     notes: serializarNotas({
       tipo: 'tratamiento',
       tipoTratamiento: form.value.tipoTratamiento,

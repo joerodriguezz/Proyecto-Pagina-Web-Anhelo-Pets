@@ -21,6 +21,7 @@ function toPayload(record) {
         diagnosis: record.diagnosis || '',
         treatment: record.treatment || '',
         notes: record.notes || null,
+        recordType: record.recordType || null,
         visitDate: record.visitDate || null,
     }
 }
@@ -54,6 +55,7 @@ export function groupHealthRecordsByAnimal(records) {
     const agrupado = {}
     for (const rec of records || []) {
         const extra = parsearNotas(rec.notes)
+        const tipo = rec.recordType || extra.tipo
         const pid = rec.animalId
         if (!agrupado[pid]) agrupado[pid] = { medicalHistory: [], vaccines: [], treatments: [] }
 
@@ -66,14 +68,14 @@ export function groupHealthRecordsByAnimal(records) {
             creadoEn: rec.createdAt || '',
         }
 
-        if (extra.tipo === 'vacuna') {
+        if (tipo === 'vacuna') {
             agrupado[pid].vaccines.push({
                 ...base,
                 tipo: extra.tipoVacuna || '',
                 fechaAplicacion: rec.visitDate || '',
                 proximaDosis: extra.proximaDosis || '',
             })
-        } else if (extra.tipo === 'tratamiento') {
+        } else if (tipo === 'tratamiento') {
             agrupado[pid].treatments.push({
                 ...base,
                 tipo: extra.tipoTratamiento || '',

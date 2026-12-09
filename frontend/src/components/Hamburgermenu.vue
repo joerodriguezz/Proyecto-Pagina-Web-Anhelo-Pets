@@ -18,10 +18,14 @@ function close()  { isOpen.value = false; document.body.style.overflow = '' }
 function toggle() { isOpen.value ? close() : open() }
 
 function onKey(e) { if (e.key === 'Escape') close() }
+let editMsgTimer = null
+let pwReenvioTimer = null
 onMounted(()       => document.addEventListener('keydown', onKey))
 onBeforeUnmount(() => {
   document.removeEventListener('keydown', onKey)
   document.body.style.overflow = ''
+  clearTimeout(editMsgTimer)
+  clearTimeout(pwReenvioTimer)
 })
 
 /* ─── Usuario ─────────────────────────────────── */
@@ -42,6 +46,7 @@ function adaptarUsuarioSesion(apiUser) {
     telefono: apiUser.phonePrimary || '',
     rol: rolPrincipal,
     foto: apiUser.photoUrl || '',
+    createdAt: apiUser.createdAt || null,
     solicitudVoluntario: apiUser.isVolunteer
       ? { estado: apiUser.volunteerActive ? 'Aprobada' : (apiUser.volunteerValidationStatus || 'Pendiente') }
       : null,
@@ -228,7 +233,8 @@ async function guardarPerfil() {
       phonePrimary: editForm.value.telefono.trim(),
     })
     editMsg.value = 'Cambios guardados correctamente.'
-    setTimeout(() => { editMsg.value = '' }, 3000)
+    clearTimeout(editMsgTimer)
+    editMsgTimer = setTimeout(() => { editMsg.value = '' }, 3000)
   } catch (err) {
     editError.value = err?.response?.data?.message || 'No se pudieron guardar los cambios.'
   } finally {
@@ -294,7 +300,8 @@ async function reenviarCodigo() {
     console.error('[HamburgerMenu] Error reenvío:', err)
     pwMsg.value = mensajeError(err, 'No se pudo reenviar el correo.')
   } finally {
-    setTimeout(() => { pwReenvioDeshabilitado.value = false }, 30000)
+    clearTimeout(pwReenvioTimer)
+    pwReenvioTimer = setTimeout(() => { pwReenvioDeshabilitado.value = false }, 30000)
   }
 }
 
