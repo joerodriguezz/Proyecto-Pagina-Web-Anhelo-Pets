@@ -103,7 +103,9 @@ function resolverNombreCasaCuna(id) {
    en femenino que arma mapVoluntario() en VoluntariosAdminView.vue.
    Filtrar por esa forma inexistente dejaba esta lista siempre vacía. */
 const rescatistasDisponibles = computed(() =>
-  voluntarios.value.filter(v => v.validationStatus === 'Aprobado' && v.volunteerType === 'Rescatista')
+  voluntarios.value.filter(
+    v => v.validationStatus === 'Aprobado' && v.volunteerType === 'Rescatista' && v.active !== false
+  )
 )
 
 /* ─── Helpers para resolver voluntarios (nombre <-> id) ──────

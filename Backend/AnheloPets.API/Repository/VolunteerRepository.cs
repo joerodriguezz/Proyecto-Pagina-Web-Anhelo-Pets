@@ -1,3 +1,4 @@
+using System.Text.Json;
 using AnheloPets.API.Data;
 using AnheloPets.API.DTOs;
 using AnheloPets.API.Exceptions;
@@ -260,12 +261,140 @@ public class VolunteerRepository
         }
 
         if (dto.ValidationNotes != null) volunteer.ValidationNotes = dto.ValidationNotes;
+        var actor = string.IsNullOrWhiteSpace(dto.ModifiedBy) ? "admin" : dto.ModifiedBy;
         volunteer.ModifiedAt = DateTime.UtcNow;
-        volunteer.ModifiedBy = string.IsNullOrWhiteSpace(dto.ModifiedBy) ? "admin" : dto.ModifiedBy;
+        volunteer.ModifiedBy = actor;
+
+        await SyncVolunteerRoleRecordsAsync(volunteer, dto.Action, actor);
 
         await _context.SaveChangesAsync();
 
         return await GetById(volunteerId);
+    }
+
+    private async Task SyncVolunteerRoleRecordsAsync(Volunteer volunteer, string action, string actor)
+    {
+        var normalizedAction = action.ToLowerInvariant();
+        var activate = normalizedAction is "aprobar" or "reactivar";
+        var deactivate = normalizedAction is "inactivar" or "rechazar";
+
+        if (string.Equals(volunteer.VolunteerType, "Veterinaria", StringComparison.OrdinalIgnoreCase) && activate)
+        {
+            var exists = await _context.Veterinarians
+                .AnyAsync(v => v.VolunteerId == volunteer.VolunteerId);
+
+            if (!exists)
+            {
+                _context.Veterinarians.Add(new Veterinarian
+                {
+                    VolunteerId = volunteer.VolunteerId!,
+                    Specialty = ExtractSpecialty(volunteer.ApplicationDetails),
+                    CreatedAt = DateTime.UtcNow,
+                    CreatedBy = actor,
+                    ModifiedAt = DateTime.UtcNow,
+                    ModifiedBy = actor
+                });
+            }
+            return;
+        }
+
+        if (string.Equals(volunteer.VolunteerType, "Casa cuna", StringComparison.OrdinalIgnoreCase))
+        {
+            var existingHome = await _context.FosterHomes
+                .FirstOrDefaultAsync(f => f.VolunteerId == volunteer.VolunteerId);
+
+            if (activate)
+            {
+                if (existingHome != null)
+                {
+                    existingHome.Active = true;
+                    existingHome.ModifiedAt = DateTime.UtcNow;
+                    existingHome.ModifiedBy = actor;
+                }
+                else
+                {
+                    var profile = await _context.UserProfiles
+                        .FirstOrDefaultAsync(p => p.UserId == volunteer.UserId);
+                    var contact = await _context.UserContacts
+                        .FirstOrDefaultAsync(c => c.UserId == volunteer.UserId);
+
+                    var fullName = profile == null
+                        ? "Voluntario Casa Cuna"
+                        : string.Join(" ", new[] { profile.FirstName, profile.MiddleName, profile.LastName }
+                            .Where(s => !string.IsNullOrWhiteSpace(s)));
+
+                    var addressParts = new[] { contact?.City, contact?.Town, contact?.District }
+                        .Where(s => !string.IsNullOrWhiteSpace(s));
+                    var address = string.Join(", ", addressParts);
+
+                    _context.FosterHomes.Add(new FosterHome
+                    {
+                        VolunteerId = volunteer.VolunteerId,
+                        Name = $"Hogar {fullName}",
+                        Address = string.IsNullOrWhiteSpace(address) ? "Por definir" : address,
+                        Phone = string.IsNullOrWhiteSpace(contact?.PhonePrimary) ? "Sin teléfono" : contact.PhonePrimary,
+                        Responsible = fullName,
+                        Capacity = ExtractMaxMascotas(volunteer.ApplicationDetails),
+                        Active = true,
+                        CreatedAt = DateTime.UtcNow,
+                        CreatedBy = actor,
+                        ModifiedAt = DateTime.UtcNow,
+                        ModifiedBy = actor
+                    });
+                }
+            }
+            else if (deactivate && existingHome != null)
+            {
+                existingHome.Active = false;
+                existingHome.ModifiedAt = DateTime.UtcNow;
+                existingHome.ModifiedBy = actor;
+            }
+        }
+    }
+
+    private static string ExtractSpecialty(string? applicationDetails)
+    {
+        if (string.IsNullOrWhiteSpace(applicationDetails)) return "Medicina general";
+        try
+        {
+            using var doc = JsonDocument.Parse(applicationDetails);
+            var root = doc.RootElement;
+            if (root.TryGetProperty("especialidades", out var specs) &&
+                specs.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var item in specs.EnumerateArray())
+                {
+                    var val = item.GetString();
+                    if (!string.IsNullOrWhiteSpace(val)) return val;
+                }
+            }
+            if (root.TryGetProperty("profesion", out var prof) &&
+                prof.ValueKind == JsonValueKind.String &&
+                !string.IsNullOrWhiteSpace(prof.GetString()))
+            {
+                return prof.GetString()!;
+            }
+        }
+        catch (JsonException) { }
+        return "Medicina general";
+    }
+
+    private static int ExtractMaxMascotas(string? applicationDetails)
+    {
+        if (string.IsNullOrWhiteSpace(applicationDetails)) return 1;
+        try
+        {
+            using var doc = JsonDocument.Parse(applicationDetails);
+            if (doc.RootElement.TryGetProperty("maxMascotas", out var cap) &&
+                cap.ValueKind == JsonValueKind.Number &&
+                cap.TryGetInt32(out var parsed) &&
+                parsed > 0)
+            {
+                return parsed;
+            }
+        }
+        catch (JsonException) { }
+        return 1;
     }
 
     /// <summary>users.username tiene restricción UNIQUE: se añade sufijo si hace falta.</summary>
